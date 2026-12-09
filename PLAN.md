@@ -61,7 +61,7 @@ Takeaways for a personal app:
 - **Undo over confirm**: destructive actions show a Snackbar with Undo instead of dialogs.
 - **Haptics** on set completion and drag pickup/drop.
 - **Keep screen on** while a session runs (section 3.3).
-- **Gesture conflicts**: a horizontal swipe that starts on a weight/reps value adjusts the value; anywhere else it pages workouts. In edit mode the pager is disabled and a right-to-left swipe on an exercise row removes it (with Undo). No delete buttons.
+- **Gesture conflicts**: a horizontal swipe that starts on a weight/reps value adjusts the value; one that starts elsewhere on a set row adds or removes a set (section 3.1); anywhere else (header, exercise rows, gaps) it pages workouts. In edit mode the pager is disabled and a right-to-left swipe on an exercise row removes it (with Undo). No delete buttons.
 - **Localization**: EN and RU string resources. Exercise names are user data, so they stay in whatever language they are written.
 - **Accessibility**: content descriptions on icon buttons, text contrast >= 4.5:1 (no grey darker than `#8e8e93` for text on the near-black background), TalkBack-friendly set rows ("Set 2, 60 kilograms, 8 reps, done") and week dots ("Workout 2 of 3 this week").
 
@@ -73,15 +73,17 @@ Training is a full-body program done 3 times a week, so the home screen pages by
 
 - `HorizontalPager` of workouts, swipe only (no arrow buttons). Opens on today's (or the next planned) workout. Long-press the header or re-tap the *Workout* tab to jump back to today.
 - **Header**: one small, quiet line: date, ISO week and three dots for the week's workouts (`Wed, Dec 9 · week 50 ● ● ○`), plus the overflow menu. The date is tinted when not viewing today.
-- **Exercise list** styled like the original table: one rounded surface, one row per exercise with name, muscle subtitle and `3 × 6-8` target. While in progress the target turns into `2 / 3`; when all sets are done it becomes a check mark.
+- **Exercise list** styled like the original table: one rounded surface, one row per exercise with name, muscle subtitle and `3 × 8` target (a range like `3 × 6-8` when the template has one). While in progress the target turns into `2 / 3`; when all sets are done it becomes a check mark.
 - **Log the whole exercise in one tap**: tapping the target logs all its sets with the prefilled values, with an Undo snackbar ("Bench Press logged · Undo").
 - **Expanded row** (tap the name): one caption line with the last session ("Last time 60 × 8, 62.5 × 7, 6") and the `(?)` how-to link, then one line per set: `n | [62.5 kg] × [7] | ✓`.
 - **Prefill** = the last lifted values for that exercise and set. The first time an exercise is done the values are empty and the first tap asks for them. No progression targets.
-- **Editing values**: swipe a value chip left/right to decrement/increment (weight by the exercise's increment, reps by 1) with a haptic tick per step; tap it to type a number directly. Changing a value does not log the set; ✓ does.
+- **Editing values**: weight and reps are separate chips on every set, so each set can differ (12, 12, 10). Swipe a chip left/right to decrement/increment (weight by the exercise's increment, reps by 1) with a haptic tick per step; tap it to type a number directly. Changing a value does not log the set; ✓ does.
+- **Extra or fewer sets**: swipe a set row (outside its value chips) left-to-right to add one more set below it with the same values; right-to-left removes the set (Undo snackbar). Both apply to this workout only; the template keeps its set count.
+- **Fixing mistakes**: tap a done ✓ to un-log the set. Logged sets keep their editable chips, so a wrong weight or rep count is fixed in place.
 - **Feel**: an optional segmented 1-10 control at the end of the list for the whole workout (tap the selected value again to clear). Unset by default.
 - **First run**: with no history the value chips show `–` and the caption reads "First time · swipe or tap a value to set it". One-tap exercise logging is disabled until values exist.
 - Skipped sets and exercises simply stay empty. No warnings.
-- Past workouts show logged data (editable the same way). Future workouts show the plan prefilled with the last lifted values.
+- **History is editable**: past workouts show their logged data with the same chips, ✓ and set swipes, so any session can be corrected later. Edits there never touch the template or other workouts; prefill and stats simply follow the corrected logs. Tapping a session in an exercise's history opens that workout. Future workouts show the plan prefilled with the last lifted values.
 
 ### 3.2 Edit mode
 
@@ -299,27 +301,27 @@ Every milestone ends with a benchmark run against the performance budget.
 
 MVP = milestones 1-3 plus Markdown export. That already replaces the table in the screenshot.
 
-### Seed program (from the screenshot)
+### Seed program (first gym session)
 
-One day, "Full Body", 22 working sets:
+One program, "Full Body", day "Workout A", 24 working sets. The values from the first session are seeded as a logged workout dated 2026-12-09, so prefill starts from real numbers. Its set times are unknown, so the session duration is unknown.
 
-| # | Exercise | Muscles | Sets × reps | Swipe step |
-|---|---|---|---|---|
-| 1 | Barbell Squat | Quads, glutes | 3 × 6-8 | 2.5 kg |
-| 2 | Bench Press | Chest | 3 × 6-8 | 2.5 kg |
-| 3 | Chest-Supported Row | Back | 3 × 8-12 | 2.5 kg |
-| 4 | Machine Leg Curl | Hamstrings | 3 × 10-15 | 5 kg |
-| 5 | Dumbbell Lateral Raise | Side delts | 3 × 12-20 | 1 kg |
-| 6 | EZ-Bar Curl | Biceps | 2 × 8-12 | 2.5 kg |
-| 7 | Cable Triceps Pushdown | Triceps | 2 × 10-15 | 2.5 kg |
-| 8 | Standing Calf Raise | Calves | 3 × 12-20 | 5 kg |
+| # | Exercise | Muscles | Sets × reps | Logged | Swipe step | Note |
+|---|---|---|---|---|---|---|
+| 1 | Barbell Squat | Quads, glutes | 3 × 8 | 100 kg | 2.5 kg | |
+| 2 | Bench Press | Chest | 3 × 10 | 80 kg | 2.5 kg | |
+| 3 | Chest-Supported Row | Back | 3 × 8 | 110 kg | 2.5 kg | |
+| 4 | Machine Leg Curl | Hamstrings | 3 × 12 | 80 kg | 5 kg | |
+| 5 | Dumbbell Lateral Raise | Side delts | 3 × 12 | 5 kg | 1 kg | |
+| 6 | EZ-Bar Curl | Biceps | 3 × 12 | 20 kg | 2.5 kg | |
+| 7 | Cable Triceps Pushdown | Triceps | 3 × 12 | 32 kg | 2.5 kg | |
+| 8 | Standing Calf Raise | Calves | 3 × 12 | 80 kg | 5 kg | Machine starting resistance: 43 kg |
 
 ## 8. Risks
 
 - **Template vs history drift**: editing the program must not rewrite past workouts. Solved by copy-on-write `Workout` rows and storing logs with `exerciseId`.
 - **Wrong auto sessions**: a forgotten set logged hours later could stretch a session. Mitigated by the 45-minute inactivity split and bulk-logging detection; the button gives exact times when used.
 - **Auto-stop timing**: ending a session 45 minutes after the last set must not need a running process. Use a WorkManager job scheduled on each logged set (or compute the end lazily on next app open).
-- **Gesture conflicts** between pager, drag, and expandable rows. Solved by disabling pager swipe in edit mode and keeping drag on handles / long-press only.
+- **Gesture conflicts** between pager, drag, set swipes and expandable rows. Solved by disabling pager swipe in edit mode, keeping drag on handles / long-press only, and paging only from areas outside set rows. Set swipes need a clear horizontal start and a distance threshold, and both directions are undoable.
 - **Accidental value changes** from swiping a chip while scrolling. Mitigated by requiring a clear horizontal start and touch slop before the chip claims the gesture, and by the fact that changing a value does not log it.
 - **Markdown ambiguity**: AI output can be sloppy. Strict structure, lenient tokens, clear line-numbered errors, diff preview before applying.
 - **Data loss** with no cloud: optional auto-export folder plus Android Auto Backup for the DB.

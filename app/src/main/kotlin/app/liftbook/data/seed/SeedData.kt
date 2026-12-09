@@ -104,16 +104,26 @@ internal val seedExercises: List<ExerciseEntity> = listOf(
     ex("Kettlebell Swing", Kettlebell, 4.0, listOf(Glutes, Hamstrings), listOf(LowerBack)),
 )
 
-internal data class SeedProgramItem(val name: String, val sets: Int, val repMin: Int, val repMax: Int)
-
-/** The full-body program from the original training table. */
-internal val seedProgram: List<SeedProgramItem> = listOf(
-    SeedProgramItem("Barbell Squat", 3, 6, 8),
-    SeedProgramItem("Bench Press", 3, 6, 8),
-    SeedProgramItem("Chest-Supported Row", 3, 8, 12),
-    SeedProgramItem("Machine Leg Curl", 3, 10, 15),
-    SeedProgramItem("Dumbbell Lateral Raise", 3, 12, 20),
-    SeedProgramItem("EZ-Bar Curl", 2, 8, 12),
-    SeedProgramItem("Cable Triceps Pushdown", 2, 10, 15),
-    SeedProgramItem("Standing Calf Raise", 3, 12, 20),
+internal data class SeedProgramItem(
+    val name: String,
+    val sets: Int,
+    val reps: Int,
+    val note: String? = null,
+    /** First logged workout: weight per set, every set at [reps]. */
+    val loggedKg: Double,
 )
+
+/** Full Body, Workout A, with the values from the first logged gym session. */
+internal val seedProgram: List<SeedProgramItem> = listOf(
+    SeedProgramItem("Barbell Squat", 3, 8, loggedKg = 100.0),
+    SeedProgramItem("Bench Press", 3, 10, loggedKg = 80.0),
+    SeedProgramItem("Chest-Supported Row", 3, 8, loggedKg = 110.0),
+    SeedProgramItem("Machine Leg Curl", 3, 12, loggedKg = 80.0),
+    SeedProgramItem("Dumbbell Lateral Raise", 3, 12, loggedKg = 5.0),
+    SeedProgramItem("EZ-Bar Curl", 3, 12, loggedKg = 20.0),
+    SeedProgramItem("Cable Triceps Pushdown", 3, 12, loggedKg = 32.0),
+    SeedProgramItem("Standing Calf Raise", 3, 12, note = "Machine starting resistance: 43 kg", loggedKg = 80.0),
+)
+
+/** Date of the first logged session. Its set times are unknown, so they share one instant. */
+internal val seedLoggedDate: java.time.LocalDate = java.time.LocalDate.of(2026, 12, 9)

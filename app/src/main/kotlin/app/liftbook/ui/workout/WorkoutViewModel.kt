@@ -42,7 +42,7 @@ class WorkoutViewModel(repository: ProgramRepository) : ViewModel() {
                         name = it.name,
                         muscles = it.primaryMuscles.displayText(),
                         group = it.primaryMuscles.first().group,
-                        target = "${it.setTypes.size} × ${it.repMin}–${it.repMax}",
+                        target = if (it.repMin == it.repMax) "${it.setTypes.size} × ${it.repMin}" else "${it.setTypes.size} × ${it.repMin}–${it.repMax}",
                     )
                 },
             )

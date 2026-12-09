@@ -82,3 +82,15 @@ interface ProgramDao {
     )
     fun activeDayExercises(): Flow<List<PlannedExerciseRow>>
 }
+
+@Dao
+interface WorkoutDao {
+    @Insert
+    suspend fun insertWorkout(workout: WorkoutEntity): Long
+
+    @Insert
+    suspend fun insertExercise(exercise: WorkoutExerciseEntity): Long
+
+    @Insert
+    suspend fun insertSets(sets: List<SetLogEntity>)
+}
