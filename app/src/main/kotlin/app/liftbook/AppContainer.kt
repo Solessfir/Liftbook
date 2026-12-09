@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.liftbook.data.ProgramRepository
+import app.liftbook.data.WorkoutRepository
 import app.liftbook.data.db.LiftbookDatabase
 import app.liftbook.data.seed.Seeder
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,9 @@ class AppContainer(context: Context) {
             .build()
     }
 
-    private val seeder by lazy { Seeder(database) }
+    private val seeder by lazy { Seeder(database, benchHistory = appContext.packageName.endsWith(".bench")) }
 
     val programRepository by lazy { ProgramRepository(database, seeder) }
+
+    val workoutRepository by lazy { WorkoutRepository(database, seeder) }
 }

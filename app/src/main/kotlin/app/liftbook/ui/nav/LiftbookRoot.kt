@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ fun LiftbookRoot() {
     val hideRange = with(density) { (NavBarHeight + 48.dp).toPx() }
     // Read only inside graphicsLayer, so hiding the bar never recomposes anything.
     val navOffset = remember { mutableFloatStateOf(0f) }
+    val todayRequests = remember { mutableIntStateOf(0) }
     val hideOnScroll = remember(hideRange) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -68,7 +70,7 @@ fun LiftbookRoot() {
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             entryProvider = entryProvider {
-                entry<WorkoutKey> { WorkoutScreen() }
+                entry<WorkoutKey> { WorkoutScreen(todayRequests.intValue) }
                 entry<StatsKey> { StatsScreen() }
                 entry<ExercisesKey> { ExercisesScreen() }
             },
@@ -79,6 +81,7 @@ fun LiftbookRoot() {
             selected = top,
             onSelect = { key ->
                 navOffset.floatValue = 0f
+                if (key == top && key == WorkoutKey) todayRequests.intValue++
                 if (key != top) {
                     // Workout is the root; other tabs sit one level above it so back returns there.
                     while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)

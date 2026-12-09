@@ -11,4 +11,21 @@
     <string name="exercises_in_program">In your program</string>
     <string name="exercises_library">Library</string>
     <string name="no_program">No program yet.</string>
+    <string name="logged">%1$s logged</string>
+    <string name="set_removed">Set removed from %1$s</string>
+    <string name="undo">Undo</string>
+    <string name="last_time">Last time %1$s</string>
+    <string name="first_time">First time · swipe or tap a value to set it</string>
+    <string name="plates_per_side">Per side: %1$s</string>
+    <string name="feel">Feel</string>
+    <string name="how_to">How to do %1$s</string>
+    <string name="kg">%1$s kg</string>
+    <string name="add_set">+ Set</string>
+    <string name="remove_set">Remove</string>
+    <string name="set_done">Set %1$d, %2$s kilograms, %3$d reps, done</string>
+    <string name="set_open">Set %1$d, %2$s kilograms, %3$s reps</string>
+    <string name="log_all">Log all sets of %1$s</string>
+    <string name="exercise_done">%1$s done</string>
+    <string name="weight">Weight</string>
+    <string name="reps">Reps</string>
 </resources>

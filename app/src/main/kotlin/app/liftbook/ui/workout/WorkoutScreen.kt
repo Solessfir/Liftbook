@@ -1,125 +1,291 @@
 package app.liftbook.ui.workout
 
 import androidx.activity.compose.ReportDrawnWhen
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.liftbook.LiftbookApp
 import app.liftbook.R
+import app.liftbook.data.WorkoutPage
 import app.liftbook.ui.components.GlassHeader
-import app.liftbook.ui.components.rememberPrefetchingListState
+import app.liftbook.ui.components.LocalBackdrop
 import app.liftbook.ui.components.MuscleDot
 import app.liftbook.ui.components.backdropSource
-import app.liftbook.ui.components.LocalBackdrop
+import app.liftbook.ui.components.rememberPrefetchingListState
 import app.liftbook.ui.components.screenContentPadding
+import app.liftbook.ui.nav.NavBarHeight
+import app.liftbook.ui.nav.NavBarMargin
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.IsoFields
 
 private val headerDate = DateTimeFormatter.ofPattern("EEE, MMM d")
+private val CardShape = RoundedCornerShape(Dimens.CardRadius)
 
+/** [todayRequests] increments each time the Workout tab is tapped again; the pager returns to today. */
 @Composable
-fun WorkoutScreen() {
+fun WorkoutScreen(todayRequests: Int = 0) {
     val app = LocalContext.current.applicationContext as LiftbookApp
-    val vm = viewModel { WorkoutViewModel(app.container.programRepository) }
+    val vm = viewModel { WorkoutViewModel(app.container.workoutRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
-    // Cold start counts as done only when today's exercises are on screen.
-    ReportDrawnWhen { state.loaded }
+    val pages = state.pages
+    if (!state.loaded || pages.isEmpty()) {
+        Box(Modifier.fillMaxSize().backdropSource(LocalBackdrop.current))
+        return
+    }
 
-    val backdrop = LocalBackdrop.current
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = rememberPrefetchingListState(),
-            modifier = Modifier
-                .fillMaxSize()
-                .backdropSource(backdrop)
-                .testTag("workout_list"),
-            contentPadding = screenContentPadding(),
-        ) {
-            items(state.rows, key = { it.id }, contentType = { 0 }) { row ->
-                ExerciseRow(row)
+    // Cold start counts as done only when today's exercises are on screen.
+    val today by vm.page(pages.last()).collectAsStateWithLifecycle()
+    ReportDrawnWhen { today != null }
+
+    val pagerState = rememberPagerState(initialPage = pages.lastIndex) { pages.size }
+    val scope = rememberCoroutineScope()
+    val toToday: () -> Unit = { scope.launch { pagerState.animateScrollToPage(pages.lastIndex) } }
+    LaunchedEffect(todayRequests) { if (todayRequests > 0) pagerState.animateScrollToPage(pages.lastIndex) }
+
+    val snackbar = remember { SnackbarHostState() }
+    val loggedText = stringResource(R.string.logged)
+    val removedText = stringResource(R.string.set_removed)
+    val undoText = stringResource(R.string.undo)
+    LaunchedEffect(vm) {
+        vm.undo.collect { event ->
+            snackbar.currentSnackbarData?.dismiss()
+            launch {
+                val text = when (event.kind) {
+                    UndoEvent.Kind.Logged -> loggedText
+                    UndoEvent.Kind.SetRemoved -> removedText
+                }.format(event.exerciseName)
+                val result = snackbar.showSnackbar(text, actionLabel = undoText, duration = SnackbarDuration.Short)
+                if (result == SnackbarResult.ActionPerformed) vm.undo(event)
             }
         }
-        GlassHeader(backdrop) {
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        HorizontalPager(
+            state = pagerState,
+            key = { pages[it].let { p -> "${p.date}-${p.position}" } },
+            // Composing a whole page takes about two frames. Neighbours are kept composed, and a
+            // page that enters mid-swipe stays an empty shell until the pager is at rest, so the
+            // expensive frame never lands inside an animation.
+            beyondViewportPageCount = 1,
+            modifier = Modifier.fillMaxSize(),
+        ) { index ->
+            var ready by remember { mutableStateOf(index == pagerState.currentPage) }
+            if (ready) {
+                WorkoutPageContent(vm, pages[index])
+            } else {
+                LaunchedEffect(Unit) {
+                    snapshotFlow { pagerState.isScrollInProgress }.first { !it }
+                    ready = true
+                }
+            }
+        }
+
+        val current = pages[pagerState.currentPage.coerceIn(pages.indices)]
+        GlassHeader(
+            backdrop = LocalBackdrop.current,
+            modifier = Modifier.pointerInput(pages.size) { detectTapGestures(onLongPress = { toToday() }) },
+        ) {
             Text(
-                text = stringResource(R.string.header_date, headerDate.format(state.date), state.isoWeek),
+                text = stringResource(R.string.header_date, headerDate.format(current.date), current.date.isoWeek()),
                 style = MaterialTheme.typography.bodyMedium,
-                color = LiftbookColors.TextSecondary,
+                // Brighter when looking at another day than today.
+                color = if (current.date == state.today) LiftbookColors.TextSecondary else LiftbookColors.Text,
             )
             Spacer(Modifier.width(10.dp))
-            WeekDots(done = 0, total = 3)
+            val week = current.date.weekKey()
+            val inWeek = pages.filter { it.date.weekKey() == week }
+            WeekDots(
+                current = inWeek.indexOf(current) + 1,
+                done = state.doneDates.count { it.weekKey() == week },
+                total = maxOf(WorkoutsPerWeek, inWeek.size),
+            )
+        }
+
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(bottom = NavBarMargin + NavBarHeight + 8.dp, start = Dimens.Gutter, end = Dimens.Gutter),
+        ) { data ->
+            Snackbar(
+                snackbarData = data,
+                shape = RoundedCornerShape(16.dp),
+                containerColor = LiftbookColors.Surface3,
+                contentColor = LiftbookColors.Text,
+                actionColor = LiftbookColors.Primary,
+            )
+        }
+    }
+}
+
+private const val WorkoutsPerWeek = 3
+
+private fun LocalDate.isoWeek(): Int = get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+
+private fun LocalDate.weekKey(): Int = get(IsoFields.WEEK_BASED_YEAR) * 100 + isoWeek()
+
+@Composable
+private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage) {
+    val fresh by vm.page(page).collectAsStateWithLifecycle()
+    // A planned page turns into a saved one on its first write; keep showing the old data until the new flow loads.
+    val held = remember { arrayOfNulls<PageUi>(1) }
+    val ui = fresh?.also { held[0] = it } ?: held[0]
+    val expanded = remember { mutableStateListOf<Int>() }
+    var editRequest by remember { mutableStateOf<EditRequest?>(null) }
+
+    LazyColumn(
+        state = rememberPrefetchingListState(),
+        modifier = Modifier
+            .fillMaxSize()
+            .backdropSource(LocalBackdrop.current)
+            .testTag("workout_list"),
+        contentPadding = screenContentPadding(),
+    ) {
+        if (ui == null) return@LazyColumn
+        items(ui.exercises, key = { it.position }, contentType = { 0 }) { ex ->
+            val isExpanded = ex.position in expanded
+            ExerciseItem(
+                exercise = ex,
+                expanded = isExpanded,
+                editRequest = editRequest?.takeIf { it.exercise == ex.position },
+                onEditStarted = { editRequest = null },
+                onToggle = { if (isExpanded) expanded.remove(ex.position) else expanded.add(ex.position) },
+                onLogAll = {
+                    if (ex.canLogAll) {
+                        vm.logAll(page, ex)
+                    } else if (!isExpanded) {
+                        expanded.add(ex.position)
+                    }
+                },
+                onValues = { set, w, r -> vm.setValues(page, ex.position, set, w, r) },
+                onCheck = { set ->
+                    when {
+                        set.done || (set.weightGrams != null && set.reps != null) -> vm.toggleSet(page, ex.position, set)
+                        set.weightGrams == null -> editRequest = EditRequest(ex.position, set.index, Field.Weight)
+                        else -> editRequest = EditRequest(ex.position, set.index, Field.Reps)
+                    }
+                },
+                onAdd = { set -> vm.addSet(page, ex.position, set) },
+                onRemove = { set -> vm.removeSet(page, ex.position, set, ex.name) },
+            )
+        }
+        item(key = "feel", contentType = 1) {
+            FeelControl(ui.feel) { vm.setFeel(page, it) }
         }
     }
 }
 
 @Composable
-private fun ExerciseRow(row: WorkoutRow) {
-    // The start inset puts the name on the keyline; the end inset plus the target's own 10 dp
-    // puts the target text on it too.
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 68.dp)
-            .padding(start = Dimens.Inset, end = Dimens.Inset - 10.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = row.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MuscleDot(row.group)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = row.muscles,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LiftbookColors.TextSecondary,
-                    maxLines = 1,
-                )
+private fun FeelControl(feel: Int?, onFeel: (Int?) -> Unit) {
+    Column(Modifier.padding(top = 20.dp)) {
+        Text(
+            text = stringResource(R.string.feel),
+            style = MaterialTheme.typography.labelMedium,
+            color = LiftbookColors.TextSecondary,
+            modifier = Modifier.padding(start = Dimens.Inset, bottom = 8.dp),
+        )
+        // Container 20 with 4 padding, so segments are 16: concentric.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(LiftbookColors.GlassOverlay)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            for (n in 1..10) {
+                val selected = n == feel
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .then(if (selected) Modifier.background(LiftbookColors.Tonal) else Modifier)
+                        .clickable(role = Role.RadioButton) { onFeel(if (selected) null else n) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "$n",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) LiftbookColors.Text else LiftbookColors.TextTertiary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
-        Text(
-            text = row.target,
-            style = MaterialTheme.typography.labelLarge,
-            color = LiftbookColors.TextSecondary,
-            modifier = Modifier.padding(horizontal = 10.dp),
-        )
     }
 }
 
 @Composable
-private fun WeekDots(done: Int, total: Int) {
-    val description = stringResource(R.string.week_dots, done + 1, total, done)
+private fun WeekDots(current: Int, done: Int, total: Int) {
+    val description = stringResource(R.string.week_dots, current, total, done)
     val filled = LiftbookColors.Mark
     val empty = LiftbookColors.TextTertiary
     Canvas(
@@ -130,8 +296,82 @@ private fun WeekDots(done: Int, total: Int) {
         val r = size.height / 2
         val step = size.height + 4.dp.toPx()
         repeat(total) { i ->
-            val c = androidx.compose.ui.geometry.Offset(r + i * step, r)
+            val c = Offset(r + i * step, r)
             if (i < done) drawCircle(filled, r, c) else drawCircle(empty, r - 0.6.dp.toPx(), c, style = Stroke(1.2.dp.toPx()))
         }
     }
 }
+
+/** The done / open check used for sets and finished exercises: one style everywhere. */
+@Composable
+internal fun CheckMark(done: Boolean, modifier: Modifier = Modifier) {
+    val ring = LiftbookColors.TextTertiary
+    val fill = LiftbookColors.Mark
+    val tick = LiftbookColors.OnPrimary
+    Canvas(modifier.size(24.dp)) {
+        val r = size.minDimension / 2
+        if (done) {
+            drawCircle(fill, r)
+            val w = size.width
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * 0.28f, w * 0.52f)
+                lineTo(w * 0.44f, w * 0.67f)
+                lineTo(w * 0.73f, w * 0.36f)
+            }
+            drawPath(path, tick, style = Stroke(width = 2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        } else {
+            drawCircle(ring, r - 0.75.dp.toPx(), style = Stroke(1.5.dp.toPx()))
+        }
+    }
+}
+
+internal val ExpandedCardShape = CardShape
+
+@Composable
+internal fun HowToButton(name: String, onClick: () -> Unit) {
+    val description = stringResource(R.string.how_to, name)
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(LiftbookColors.GlassOverlay),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("?", style = MaterialTheme.typography.labelMedium, color = LiftbookColors.TextSecondary)
+        }
+    }
+}
+
+@Composable
+internal fun MuscleLine(exercise: ExerciseUi) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        MuscleDot(exercise.group)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = exercise.muscles,
+            style = MaterialTheme.typography.bodyMedium,
+            color = LiftbookColors.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+internal fun expandEnter() = expandVertically() + fadeIn()
+
+internal fun expandExit() = shrinkVertically() + fadeOut()
+
+@Composable
+internal fun ExpandBody(visible: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(visible = visible, enter = expandEnter(), exit = expandExit()) { content() }
+}
+
+internal fun Modifier.headerHeight() = heightIn(min = 68.dp)

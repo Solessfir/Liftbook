@@ -1,0 +1,461 @@
+package app.liftbook.ui.workout
+
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndSelectAll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import app.liftbook.R
+import app.liftbook.ui.theme.Dimens
+import app.liftbook.ui.theme.LiftbookColors
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+internal enum class Field { Weight, Reps }
+
+/** ✓ was tapped on a set that still lacks a value: that chip opens for typing. */
+internal data class EditRequest(val exercise: Int, val set: Int, val field: Field)
+
+private val ChipShape = RoundedCornerShape(12.dp)
+private val SwipeThreshold = 88.dp
+private val StepDistance = 24.dp
+
+@Composable
+internal fun ExerciseItem(
+    exercise: ExerciseUi,
+    expanded: Boolean,
+    editRequest: EditRequest?,
+    onEditStarted: () -> Unit,
+    onToggle: () -> Unit,
+    onLogAll: () -> Unit,
+    onValues: (SetUi, Int?, Int?) -> Unit,
+    onCheck: (SetUi) -> Unit,
+    onAdd: (SetUi) -> Unit,
+    onRemove: (SetUi) -> Unit,
+) {
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(ExpandedCardShape)
+            .then(if (expanded) Modifier.background(LiftbookColors.Surface1) else Modifier)
+            .testTag("exercise_row"),
+    ) {
+        // The start inset puts the name on the keyline; the end inset plus the target's own 10 dp
+        // puts the target text on it too.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .headerHeight()
+                .clip(ExpandedCardShape)
+                .clickable(onClick = onToggle)
+                .padding(start = Dimens.Inset, end = Dimens.Inset - 10.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = exercise.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                MuscleLine(exercise)
+            }
+            Target(exercise, onLogAll)
+        }
+        ExpandBody(expanded) {
+            Column(Modifier.padding(start = Dimens.Inset, end = Dimens.Inset, bottom = Dimens.Inset)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        val caption = when {
+                            exercise.lastTime != null -> stringResource(R.string.last_time, exercise.lastTime)
+                            exercise.sets.any { it.weightGrams == null || it.reps == null } -> stringResource(R.string.first_time)
+                            else -> null
+                        }
+                        caption?.let { Caption(it) }
+                        exercise.plates?.let { Caption(stringResource(R.string.plates_per_side, it), tertiary = true) }
+                        exercise.note?.let { Caption(it, tertiary = true) }
+                    }
+                    HowToButton(exercise.name) {
+                        CustomTabsIntent.Builder()
+                            .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
+                            .build()
+                            .launchUrl(context, exercise.howToUrl.toUri())
+                    }
+                }
+                for (set in exercise.sets) {
+                    androidx.compose.runtime.key(set.index) {
+                        SetRow(
+                            set = set,
+                            incrementGrams = exercise.incrementGrams,
+                            canRemove = exercise.setCount > 1,
+                            editRequest = editRequest?.takeIf { it.set == set.index }?.field,
+                            onEditStarted = onEditStarted,
+                            onValues = { w, r -> onValues(set, w, r) },
+                            onCheck = { onCheck(set) },
+                            onAdd = { onAdd(set) },
+                            onRemove = { onRemove(set) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Caption(text: String, tertiary: Boolean = false) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (tertiary) LiftbookColors.TextTertiary else LiftbookColors.TextSecondary,
+    )
+}
+
+/** "3 × 8", "2 / 3" while in progress, a check when done. Tapping logs every open set. */
+@Composable
+private fun Target(exercise: ExerciseUi, onLogAll: () -> Unit) {
+    val done = exercise.doneCount == exercise.setCount
+    val description = if (done) {
+        stringResource(R.string.exercise_done, exercise.name)
+    } else {
+        stringResource(R.string.log_all, exercise.name)
+    }
+    Box(
+        Modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = !done, role = Role.Button, onClick = onLogAll)
+            .semantics { contentDescription = description }
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            done -> CheckMark(done = true)
+            exercise.doneCount > 0 -> TargetText("${exercise.doneCount} / ${exercise.setCount}")
+            else -> TargetText(exercise.target)
+        }
+    }
+}
+
+@Composable
+private fun TargetText(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = LiftbookColors.TextSecondary)
+}
+
+/**
+ * One set: `n  [62.5 kg] × [7]  ✓`. A horizontal swipe that starts on a chip changes that value;
+ * one that starts elsewhere on the row adds a set (left to right) or removes it (right to left).
+ */
+@Composable
+private fun SetRow(
+    set: SetUi,
+    incrementGrams: Int,
+    canRemove: Boolean,
+    editRequest: Field?,
+    onEditStarted: () -> Unit,
+    onValues: (Int?, Int?) -> Unit,
+    onCheck: () -> Unit,
+    onAdd: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    // The swipe handler outlives recompositions, so it must call the latest callbacks.
+    val add by rememberUpdatedState(onAdd)
+    val remove by rememberUpdatedState(onRemove)
+    val offset = remember { Animatable(0f) }
+    // After a removal this slot shows the next set; bring it back only once that data has arrived.
+    LaunchedEffect(set) { if (offset.value != 0f) offset.snapTo(0f) }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val threshold = with(LocalDensity.current) { SwipeThreshold.toPx() }
+    val weightText = set.weightGrams?.let { formatKg(it) } ?: "–"
+    val description = if (set.done) {
+        stringResource(R.string.set_done, set.index + 1, weightText, set.reps ?: 0)
+    } else {
+        stringResource(R.string.set_open, set.index + 1, weightText, set.reps?.toString() ?: "–")
+    }
+
+    Box(Modifier.fillMaxWidth().height(52.dp)) {
+        // Revealed behind the row while it is swiped.
+        Row(Modifier.matchParentSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            SwipeHint(stringResource(R.string.add_set), Modifier.graphicsLayer { alpha = (offset.value / threshold).coerceIn(0f, 1f) })
+            Spacer(Modifier.weight(1f))
+            if (canRemove) {
+                SwipeHint(stringResource(R.string.remove_set), Modifier.graphicsLayer { alpha = (-offset.value / threshold).coerceIn(0f, 1f) })
+            }
+        }
+        Row(
+            Modifier
+                .matchParentSize()
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .background(LiftbookColors.Surface1)
+                .pointerInput(canRemove) {
+                    var crossed = false
+                    detectHorizontalDragGestures(
+                        onDragStart = { crossed = false },
+                        onDragEnd = {
+                            val o = offset.value
+                            scope.launch {
+                                when {
+                                    o >= threshold -> {
+                                        offset.animateTo(0f)
+                                        add()
+                                    }
+                                    o <= -threshold && canRemove -> {
+                                        offset.animateTo(-size.width.toFloat())
+                                        remove()
+                                    }
+                                    else -> offset.animateTo(0f)
+                                }
+                            }
+                        },
+                        onDragCancel = { scope.launch { offset.animateTo(0f) } },
+                    ) { change, dx ->
+                        change.consume()
+                        val max = if (canRemove) Float.POSITIVE_INFINITY else 0f
+                        val next = (offset.value + dx).coerceIn(-max, Float.POSITIVE_INFINITY)
+                        if (abs(next) >= threshold != crossed) {
+                            crossed = abs(next) >= threshold
+                            if (crossed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                        }
+                        scope.launch { offset.snapTo(next) }
+                    }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${set.index + 1}",
+                style = MaterialTheme.typography.labelMedium,
+                color = LiftbookColors.TextTertiary,
+                modifier = Modifier.width(20.dp),
+            )
+            ValueChip(
+                value = set.weightGrams,
+                step = incrementGrams,
+                format = { stringResourceKg(it) },
+                editText = { formatKg(it) },
+                parse = ::parseKg,
+                keyboardType = KeyboardType.Decimal,
+                editRequested = editRequest == Field.Weight,
+                onEditStarted = onEditStarted,
+                onValue = { onValues(it, set.reps) },
+                label = stringResource(R.string.weight),
+                modifier = Modifier.widthIn(min = 96.dp).testTag("weight_chip"),
+            )
+            Text(
+                text = "×",
+                style = MaterialTheme.typography.labelLarge,
+                color = LiftbookColors.TextTertiary,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            ValueChip(
+                value = set.reps,
+                step = 1,
+                format = { "$it" },
+                editText = { "$it" },
+                parse = { it.trim().toIntOrNull()?.takeIf { r -> r >= 0 } },
+                keyboardType = KeyboardType.Number,
+                editRequested = editRequest == Field.Reps,
+                onEditStarted = onEditStarted,
+                onValue = { onValues(set.weightGrams, it) },
+                label = stringResource(R.string.reps),
+                modifier = Modifier.widthIn(min = 56.dp).testTag("reps_chip"),
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Checkbox) {
+                        if (!set.done) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onCheck()
+                    }
+                    .semantics { contentDescription = description }
+                    .testTag("set_check"),
+                contentAlignment = Alignment.Center,
+            ) {
+                CheckMark(set.done)
+            }
+        }
+    }
+}
+
+@Composable
+private fun stringResourceKg(grams: Int): String = stringResource(R.string.kg, formatKg(grams))
+
+@Composable
+private fun SwipeHint(text: String, modifier: Modifier) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = LiftbookColors.TextSecondary, modifier = modifier)
+}
+
+/**
+ * A value that changes in [step]s while swiped sideways (one haptic tick per step) and opens for
+ * typing when tapped. Changes commit on release, so a list scroll never writes per pixel.
+ */
+@Composable
+private fun ValueChip(
+    value: Int?,
+    step: Int,
+    format: @Composable (Int) -> String,
+    editText: (Int) -> String,
+    parse: (String) -> Int?,
+    keyboardType: KeyboardType,
+    editRequested: Boolean,
+    onEditStarted: () -> Unit,
+    onValue: (Int) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalHapticFeedback.current
+    val stepPx = with(LocalDensity.current) { StepDistance.toPx() }
+    val commit by rememberUpdatedState(onValue)
+    var steps by remember { mutableIntStateOf(0) }
+    // Shown from release until the stored value catches up, so the chip doesn't flash the old value.
+    var pending by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(value) { pending = null }
+    var editing by remember { mutableStateOf(false) }
+    LaunchedEffect(editRequested) {
+        if (editRequested) {
+            editing = true
+            onEditStarted()
+        }
+    }
+
+    val base = pending ?: value
+    val shown = base?.let { (it + steps * step).coerceAtLeast(0) }
+
+    Box(
+        modifier
+            .height(40.dp)
+            .clip(ChipShape)
+            .background(LiftbookColors.GlassOverlay)
+            .pointerInput(base, step) {
+                var acc = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { acc = 0f },
+                    onDragEnd = {
+                        val result = ((base ?: 0) + steps * step).coerceAtLeast(0)
+                        if (steps != 0) {
+                            pending = result
+                            commit(result)
+                        }
+                        steps = 0
+                    },
+                    onDragCancel = { steps = 0 },
+                ) { change, dx ->
+                    change.consume()
+                    acc += dx
+                    val min = -((base ?: 0) / step)
+                    val next = (acc / stepPx).toInt().coerceAtLeast(min)
+                    if (next != steps) {
+                        steps = next
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    }
+                }
+            }
+            .clickable(onClickLabel = label) { editing = true }
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (editing) {
+            ValueField(
+                initial = base?.let(editText).orEmpty(),
+                keyboardType = keyboardType,
+                onDone = { text ->
+                    editing = false
+                    parse(text)?.let {
+                        if (it != base) {
+                            pending = it
+                            onValue(it)
+                        }
+                    }
+                },
+            )
+        } else {
+            Text(
+                text = shown?.let { format(it) } ?: "–",
+                style = MaterialTheme.typography.labelLarge,
+                color = LiftbookColors.Text,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ValueField(initial: String, keyboardType: KeyboardType, onDone: (String) -> Unit) {
+    val state = remember { TextFieldState().apply { setTextAndSelectAll(initial) } }
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    BasicTextField(
+        state = state,
+        textStyle = MaterialTheme.typography.labelLarge.copy(color = LiftbookColors.Text),
+        cursorBrush = SolidColor(LiftbookColors.Text),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
+        onKeyboardAction = { onDone(state.text.toString()) },
+        lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
+        modifier = Modifier
+            .width(64.dp)
+            .focusRequester(focus)
+            .onFocusChanged {
+                // Leaving the field (tapping elsewhere) commits like Done.
+                if (focused && !it.isFocused) onDone(state.text.toString())
+                focused = it.isFocused
+            },
+    )
+}

@@ -61,9 +61,9 @@ Measured on release builds (R8 full mode, Baseline Profile installed) on the Sam
 
 - Build: `./gradlew assembleRelease`.
 - Unit tests: `./gradlew testDebugUnitTest`.
-- Benchmarks (device connected): `./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest`.
+- Benchmarks (device connected): `./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest`. Benchmark and Baseline Profile builds install as `app.liftbook.bench`, so they never touch the real app's data; keep it that way.
 - Baseline Profile: `./gradlew :app:generateReleaseBaselineProfile`.
-- Missed vsyncs during flings: `scripts/present_jank.sh app.liftbook .MainActivity`.
+- Missed vsyncs during flings: `scripts/present_jank.sh app.liftbook .MainActivity`; add `8 pages` against `app.liftbook.bench` for pager swipes. Value swipes change per step, so their present gaps are input cadence, not jank.
 - Environment on the dev machine: `JAVA_HOME=~/.jdks/jdk-21.0.13.1+2`, SDK in `~/Android/Sdk` (set in `local.properties`).
 
 ## Conventions

@@ -13,10 +13,14 @@ import app.liftbook.data.model.SetType
 import app.liftbook.data.model.TagKind
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
 import java.time.ZoneId
 
-/** Fills an empty database with the exercise library and the starting program. */
-class Seeder(private val db: LiftbookDatabase) {
+/**
+ * Fills an empty database with the exercise library and the starting program. [benchHistory] adds
+ * weeks of earlier workouts, only in the benchmark build, so pager and history paths have data.
+ */
+class Seeder(private val db: LiftbookDatabase, private val benchHistory: Boolean = false) {
     private val mutex = Mutex()
 
     @Volatile
@@ -49,7 +53,10 @@ class Seeder(private val db: LiftbookDatabase) {
                             )
                         }
                     )
-                    seedFirstWorkout(dayId, idByName)
+                    if (benchHistory) {
+                        for (daysBack in BenchHistoryDays) seedWorkout(dayId, idByName, seedLoggedDate.minusDays(daysBack))
+                    }
+                    seedWorkout(dayId, idByName, seedLoggedDate)
                 }
             }
             done = true
@@ -57,10 +64,10 @@ class Seeder(private val db: LiftbookDatabase) {
     }
 
     /** The first real gym session, so prefill starts from what was actually lifted. */
-    private suspend fun seedFirstWorkout(dayId: Long, idByName: Map<String, Long>) {
+    private suspend fun seedWorkout(dayId: Long, idByName: Map<String, Long>, date: LocalDate) {
         val workouts = db.workoutDao()
-        val workoutId = workouts.insertWorkout(WorkoutEntity(date = seedLoggedDate, dayId = dayId, position = 0))
-        val at = seedLoggedDate.atStartOfDay(ZoneId.systemDefault()).toInstant()
+        val workoutId = workouts.insertWorkout(WorkoutEntity(date = date, dayId = dayId, position = 0))
+        val at = date.atStartOfDay(ZoneId.systemDefault()).toInstant()
         seedProgram.forEachIndexed { i, item ->
             val exerciseId = idByName.getValue(item.name)
             val sets = List(item.sets) { SetType.Working }
@@ -91,3 +98,6 @@ class Seeder(private val db: LiftbookDatabase) {
         }
     }
 }
+
+/** Mon/Wed/Fri-like spacing over four weeks before the first logged session. */
+private val BenchHistoryDays = listOf(30L, 28L, 26L, 23L, 21L, 19L, 16L, 14L, 12L, 9L, 7L, 5L, 2L)

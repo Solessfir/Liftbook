@@ -3,49 +3,284 @@ package app.liftbook.ui.workout
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.liftbook.data.ProgramRepository
+import app.liftbook.data.PageData
+import app.liftbook.data.PageExercise
+import app.liftbook.data.WorkoutPage
+import app.liftbook.data.WorkoutRepository
+import app.liftbook.data.db.SetLogEntity
 import app.liftbook.data.model.MuscleGroup
+import app.liftbook.data.model.SetType
 import app.liftbook.ui.displayText
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.net.URLEncoder
+import java.time.Instant
 import java.time.LocalDate
-import java.time.temporal.IsoFields
 
 @Immutable
-data class WorkoutRow(
-    val id: Long,
+data class SetUi(
+    val index: Int,
+    val type: SetType,
+    val weightGrams: Int?,
+    val reps: Int?,
+    val logId: Long?,
+) {
+    val done: Boolean get() = logId != null
+}
+
+@Immutable
+data class ExerciseUi(
+    val position: Int,
     val name: String,
     val muscles: String,
     val group: MuscleGroup,
     val target: String,
+    val doneCount: Int,
+    val sets: List<SetUi>,
+    /** Previous session summary, or null the first time. */
+    val lastTime: String?,
+    val plates: String?,
+    val note: String?,
+    val incrementGrams: Int,
+    val howToUrl: String,
+    /** Every open set has values, so one tap can log them all. */
+    val canLogAll: Boolean,
+) {
+    val setCount: Int get() = sets.size
+}
+
+@Immutable
+data class PageUi(
+    val page: WorkoutPage,
+    val feel: Int?,
+    val exercises: List<ExerciseUi>,
 )
 
 @Immutable
 data class WorkoutUiState(
     val loaded: Boolean = false,
-    val date: LocalDate = LocalDate.now(),
-    val rows: List<WorkoutRow> = emptyList(),
-) {
-    val isoWeek: Int get() = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+    val today: LocalDate = LocalDate.now(),
+    val pages: List<WorkoutPage> = emptyList(),
+    val doneDates: List<LocalDate> = emptyList(),
+)
+
+/** A change that can be taken back from the snackbar. */
+class UndoEvent(val kind: Kind, val exerciseName: String, internal val undo: suspend () -> Unit) {
+    enum class Kind { Logged, SetRemoved }
 }
 
-class WorkoutViewModel(repository: ProgramRepository) : ViewModel() {
-    val state: StateFlow<WorkoutUiState> = repository.activeDay()
-        .map { rows ->
-            WorkoutUiState(
-                loaded = true,
-                rows = rows.map {
-                    WorkoutRow(
-                        id = it.id,
-                        name = it.name,
-                        muscles = it.primaryMuscles.displayText(),
-                        group = it.primaryMuscles.first().group,
-                        target = if (it.repMin == it.repMax) "${it.setTypes.size} × ${it.repMin}" else "${it.setTypes.size} × ${it.repMin}–${it.repMax}",
-                    )
-                },
-            )
+/** Values typed or swiped on a set that isn't logged yet. */
+private data class Draft(val weightGrams: Int?, val reps: Int?)
+
+private data class DraftKey(val date: LocalDate, val workoutPosition: Int, val exercisePosition: Int, val set: Int)
+
+class WorkoutViewModel(private val repository: WorkoutRepository) : ViewModel() {
+    private val drafts = MutableStateFlow<Map<DraftKey, Draft>>(emptyMap())
+    private val pageFlows = HashMap<String, StateFlow<PageUi?>>()
+    private val latest = HashMap<String, PageData>()
+    // Writes run one at a time, so a fast double tap can't log or materialize twice.
+    private val writes = Mutex()
+    private val undoEvents = Channel<UndoEvent>(Channel.BUFFERED)
+    val undo: Flow<UndoEvent> = undoEvents.receiveAsFlow()
+
+    val state: StateFlow<WorkoutUiState> =
+        combine(repository.pages { LocalDate.now() }, repository.doneDates()) { pages, done ->
+            WorkoutUiState(loaded = true, today = LocalDate.now(), pages = pages, doneDates = done)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
+
+    fun page(page: WorkoutPage): StateFlow<PageUi?> = pageFlows.getOrPut(page.cacheKey) {
+        combine(repository.page(page), drafts) { data, drafts ->
+            latest[page.cacheKey] = data
+            data.toUi(drafts)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }
+
+    /** Swiped or typed values: updates a logged set in place, otherwise keeps them as a draft. */
+    fun setValues(page: WorkoutPage, exercise: Int, set: SetUi, weightGrams: Int?, reps: Int?) {
+        val logId = set.logId
+        if (logId != null) {
+            write { repository.updateSet(logId, weightGrams ?: 0, reps ?: 0) }
+        } else {
+            drafts.update { it + (page.draftKey(exercise, set.index) to Draft(weightGrams, reps)) }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
+    }
+
+    /** ✓ on a set: logs it, or un-logs a done set (its values stay as a draft). */
+    fun toggleSet(page: WorkoutPage, exercise: Int, set: SetUi) {
+        val logId = set.logId
+        if (logId != null) {
+            drafts.update { it + (page.draftKey(exercise, set.index) to Draft(set.weightGrams, set.reps)) }
+            write { repository.deleteSets(listOf(logId)) }
+            return
+        }
+        val weight = set.weightGrams ?: return
+        val reps = set.reps ?: return
+        write {
+            val ex = workoutExercise(page, exercise) ?: return@write
+            repository.logSets(listOf(ex.log(set.index, set.type, weight, reps)))
+            drafts.update { it - page.draftKey(exercise, set.index) }
+        }
+    }
+
+    /** Logs every open set of an exercise with its shown values. */
+    fun logAll(page: WorkoutPage, exercise: ExerciseUi) {
+        if (!exercise.canLogAll) return
+        val open = exercise.sets.filter { !it.done }
+        write {
+            val ex = workoutExercise(page, exercise.position) ?: return@write
+            val ids = repository.logSets(open.map { ex.log(it.index, it.type, it.weightGrams!!, it.reps!!) })
+            drafts.update { d -> d - open.map { page.draftKey(exercise.position, it.index) }.toSet() }
+            undoEvents.send(UndoEvent(UndoEvent.Kind.Logged, exercise.name) { repository.deleteSets(ids) })
+        }
+    }
+
+    /** One more set below [after], with the same values, for this workout only. */
+    fun addSet(page: WorkoutPage, exercise: Int, after: SetUi) {
+        val index = after.index + 1
+        write {
+            val ex = workoutExercise(page, exercise) ?: return@write
+            repository.addSet(ex.id, ex.setTypes, index, after.type)
+            drafts.update { d ->
+                d.shifted(page, exercise, from = index, delta = 1) +
+                    (page.draftKey(exercise, index) to Draft(after.weightGrams, after.reps))
+            }
+        }
+    }
+
+    /** Removes a set from this workout; the last remaining set stays. */
+    fun removeSet(page: WorkoutPage, exercise: Int, set: SetUi, name: String) {
+        write {
+            val ex = workoutExercise(page, exercise) ?: return@write
+            if (ex.setTypes.size <= 1) return@write
+            val log = latest[page.cacheKey]?.logs?.firstOrNull { it.id == set.logId }
+            val types = ex.setTypes
+            val before = drafts.value
+            repository.removeSet(ex.id, types, set.index, set.logId)
+            drafts.update { d ->
+                (d - page.draftKey(exercise, set.index)).shifted(page, exercise, from = set.index + 1, delta = -1)
+            }
+            undoEvents.send(UndoEvent(UndoEvent.Kind.SetRemoved, name) {
+                repository.restoreSet(ex.id, types, set.index, log)
+                drafts.value = before
+            })
+        }
+    }
+
+    fun setFeel(page: WorkoutPage, feel: Int?) {
+        write {
+            val (workoutId, _) = materialized(page) ?: return@write
+            repository.setFeel(workoutId, feel)
+        }
+    }
+
+    fun undo(event: UndoEvent) {
+        write { event.undo() }
+    }
+
+    private fun write(block: suspend () -> Unit) {
+        viewModelScope.launch { writes.withLock { block() } }
+    }
+
+    private suspend fun materialized(page: WorkoutPage): Pair<Long, List<Long>>? {
+        val data = latest[page.cacheKey] ?: return null
+        return repository.materialize(page, data.exercises)
+    }
+
+    /** The stored copy of the exercise at [position], creating the workout on first write. */
+    private suspend fun workoutExercise(page: WorkoutPage, position: Int): StoredExercise? {
+        val data = latest[page.cacheKey] ?: return null
+        val index = data.exercises.indexOfFirst { it.position == position }
+        if (index < 0) return null
+        val (_, ids) = repository.materialize(page, data.exercises)
+        val ex = data.exercises[index]
+        return StoredExercise(ids[index], ex.exerciseId, ex.setTypes)
+    }
+
+    private class StoredExercise(val id: Long, val exerciseId: Long, val setTypes: List<SetType>) {
+        fun log(index: Int, type: SetType, weightGrams: Int, reps: Int) = SetLogEntity(
+            workoutExerciseId = id,
+            exerciseId = exerciseId,
+            position = index,
+            weightGrams = weightGrams,
+            reps = reps,
+            type = type,
+            completedAt = Instant.now(),
+        )
+    }
+
+    private fun Map<DraftKey, Draft>.shifted(page: WorkoutPage, exercise: Int, from: Int, delta: Int): Map<DraftKey, Draft> =
+        entries.associate { (k, v) ->
+            val moves = k.date == page.date && k.workoutPosition == page.position && k.exercisePosition == exercise && k.set >= from
+            (if (moves) k.copy(set = k.set + delta) else k) to v
+        }
+
+    private fun PageData.toUi(drafts: Map<DraftKey, Draft>): PageUi {
+        val logsByExercise = logs.groupBy { it.workoutExerciseId }
+        val previousByExercise = previous.groupBy { it.exerciseId }
+        return PageUi(
+            page = page,
+            feel = feel,
+            exercises = exercises.map { ex ->
+                val logged = ex.workoutExerciseId?.let { logsByExercise[it] }.orEmpty().associateBy { it.position }
+                val prev = previousByExercise[ex.exerciseId].orEmpty()
+                var above: SetUi? = null
+                val sets = ex.setTypes.mapIndexed { i, type ->
+                    val log = logged[i]
+                    val draft = drafts[page.draftKey(ex.position, i)]
+                    val last = prev.getOrNull(i) ?: prev.lastOrNull()
+                    // An extra set or a first session falls back to the set above it.
+                    SetUi(
+                        index = i,
+                        type = type,
+                        weightGrams = log?.weightGrams ?: draft?.weightGrams ?: last?.weightGrams ?: above?.weightGrams,
+                        reps = log?.reps ?: draft?.reps ?: last?.reps ?: above?.reps,
+                        logId = log?.id,
+                    ).also { above = it }
+                }
+                val open = sets.filter { !it.done }
+                val current = open.firstOrNull() ?: sets.lastOrNull()
+                ExerciseUi(
+                    position = ex.position,
+                    name = ex.name,
+                    muscles = ex.primaryMuscles.displayText(),
+                    group = ex.primaryMuscles.first().group,
+                    target = ex.target(),
+                    doneCount = sets.size - open.size,
+                    sets = sets,
+                    lastTime = prev.takeIf { it.isNotEmpty() }?.let { p -> setsSummary(p.map { SetValues(it.weightGrams, it.reps) }) },
+                    plates = barGrams(ex.equipment)?.let { bar -> current?.weightGrams?.let { platesPerSide(it, bar) } },
+                    note = ex.note,
+                    incrementGrams = ex.incrementGrams,
+                    howToUrl = ex.howToUrl ?: videoSearch(ex.name),
+                    canLogAll = open.isNotEmpty() && open.all { it.weightGrams != null && it.reps != null },
+                )
+            },
+        )
+    }
 }
+
+private val WorkoutPage.cacheKey: String
+    get() = when (this) {
+        is WorkoutPage.Saved -> "s$workoutId"
+        is WorkoutPage.Planned -> "p$date"
+    }
+
+private fun WorkoutPage.draftKey(exercise: Int, set: Int) = DraftKey(date, position, exercise, set)
+
+private fun PageExercise.target(): String {
+    val reps = if (repMin == repMax) "$repMin" else "$repMin–$repMax"
+    return "${setTypes.size} × $reps"
+}
+
+private fun videoSearch(name: String): String =
+    "https://www.youtube.com/results?search_query=" + URLEncoder.encode("$name proper form", Charsets.UTF_8)

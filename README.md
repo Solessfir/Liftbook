@@ -33,14 +33,17 @@ CI reads the same values from the `LIFTBOOK_KEYSTORE*` / `LIFTBOOK_KEY_*` enviro
 Benchmarks run on a connected device (the target is a Galaxy S24), unlocked and with the screen on:
 
 ```sh
-./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest   # startup and scroll
+./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest   # startup, scroll, row expand, value swipe
 ./gradlew :app:generateReleaseBaselineProfile               # refresh the Baseline Profile
 ```
+
+Both install a separate `app.liftbook.bench` copy of the app, so real training data is never touched.
 
 Smoothness is judged by missed vsyncs during flings, counted from SurfaceFlinger's present timestamps:
 
 ```sh
-scripts/present_jank.sh app.liftbook .MainActivity   # needs adb; SERIAL=<device> if several are connected
+scripts/present_jank.sh app.liftbook .MainActivity          # list flings; needs adb, SERIAL=<device> if several are connected
+scripts/present_jank.sh app.liftbook.bench app.liftbook.MainActivity 8 pages   # pager swipes (the bench build has weeks of history)
 ```
 
 ## Releases

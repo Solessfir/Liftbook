@@ -10,4 +10,21 @@
     <string name="exercises_in_program">В программе</string>
     <string name="exercises_library">Библиотека</string>
     <string name="no_program">Программы пока нет.</string>
+    <string name="logged">%1$s: записано</string>
+    <string name="set_removed">Подход удалён: %1$s</string>
+    <string name="undo">Отменить</string>
+    <string name="last_time">В прошлый раз %1$s</string>
+    <string name="first_time">Впервые · проведите или коснитесь значения</string>
+    <string name="plates_per_side">На сторону: %1$s</string>
+    <string name="feel">Самочувствие</string>
+    <string name="how_to">Как выполнять: %1$s</string>
+    <string name="kg">%1$s кг</string>
+    <string name="add_set">+ Подход</string>
+    <string name="remove_set">Удалить</string>
+    <string name="set_done">Подход %1$d, %2$s килограммов, %3$d повторений, выполнен</string>
+    <string name="set_open">Подход %1$d, %2$s килограммов, %3$s повторений</string>
+    <string name="log_all">Записать все подходы: %1$s</string>
+    <string name="exercise_done">%1$s выполнено</string>
+    <string name="weight">Вес</string>
+    <string name="reps">Повторения</string>
 </resources>

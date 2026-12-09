@@ -66,6 +66,12 @@ android {
     }
 }
 
+// Benchmarks and Baseline Profile runs install their own copy of the app, so they never touch real training data.
+androidComponents {
+    onVariants(selector().withBuildType("benchmarkRelease")) { it.applicationId.set("app.liftbook.bench") }
+    onVariants(selector().withBuildType("nonMinifiedRelease")) { it.applicationId.set("app.liftbook.bench") }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
@@ -104,6 +110,7 @@ dependencies {
     implementation(libs.datastore.preferences)
 
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.browser)
     implementation(libs.kotlinx.serialization.core)
 
     implementation(libs.androidx.profileinstaller)
