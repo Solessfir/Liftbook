@@ -23,6 +23,8 @@ data class ExerciseEntity(
     val equipment: Equipment,
     /** Weight swipe step. */
     val incrementGrams: Int,
+    /** Empty bar for the plate hint; null uses the equipment's standard bar. */
+    val barGrams: Int? = null,
     val howToUrl: String? = null,
     val isCustom: Boolean = false,
     /** -1 dislike, 0 none, 1 like. */

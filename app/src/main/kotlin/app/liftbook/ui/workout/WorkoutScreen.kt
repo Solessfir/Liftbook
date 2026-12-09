@@ -66,6 +66,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.liftbook.LiftbookApp
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.liftbook.data.PlanEdit
+import app.liftbook.ui.components.LiftbookIcons
 import app.liftbook.R
 import app.liftbook.data.WorkoutPage
 import app.liftbook.ui.components.GlassHeader
@@ -86,9 +95,12 @@ import java.time.temporal.IsoFields
 private val headerDate = DateTimeFormatter.ofPattern("EEE, MMM d")
 private val CardShape = RoundedCornerShape(Dimens.CardRadius)
 
-/** [todayRequests] increments each time the Workout tab is tapped again; the pager returns to today. */
+/**
+ * [todayRequests] increments each time the Workout tab is tapped again; the pager returns to today.
+ * [onEditingChange] lets the root hide the nav bar while the program is being edited.
+ */
 @Composable
-fun WorkoutScreen(todayRequests: Int = 0) {
+fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {}) {
     val app = LocalContext.current.applicationContext as LiftbookApp
     val vm = viewModel { WorkoutViewModel(app.container.workoutRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -107,9 +119,16 @@ fun WorkoutScreen(todayRequests: Int = 0) {
     val toToday: () -> Unit = { scope.launch { pagerState.animateScrollToPage(pages.lastIndex) } }
     LaunchedEffect(todayRequests) { if (todayRequests > 0) pagerState.animateScrollToPage(pages.lastIndex) }
 
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var overlay by remember { mutableStateOf<EditOverlay?>(null) }
+    LaunchedEffect(editing) { onEditingChange(editing) }
+    BackHandler(enabled = editing && overlay == null) { editing = false }
+
     val snackbar = remember { SnackbarHostState() }
     val loggedText = stringResource(R.string.logged)
     val removedText = stringResource(R.string.set_removed)
+    val exerciseRemovedText = stringResource(R.string.exercise_removed)
+    val swappedText = stringResource(R.string.swapped)
     val undoText = stringResource(R.string.undo)
     LaunchedEffect(vm) {
         vm.undo.collect { event ->
@@ -118,6 +137,8 @@ fun WorkoutScreen(todayRequests: Int = 0) {
                 val text = when (event.kind) {
                     UndoEvent.Kind.Logged -> loggedText
                     UndoEvent.Kind.SetRemoved -> removedText
+                    UndoEvent.Kind.Removed -> exerciseRemovedText
+                    UndoEvent.Kind.Swapped -> swappedText
                 }.format(event.exerciseName)
                 val result = snackbar.showSnackbar(text, actionLabel = undoText, duration = SnackbarDuration.Short)
                 if (result == SnackbarResult.ActionPerformed) vm.undo(event)
@@ -133,10 +154,14 @@ fun WorkoutScreen(todayRequests: Int = 0) {
             // page that enters mid-swipe stays an empty shell until the pager is at rest, so the
             // expensive frame never lands inside an animation.
             beyondViewportPageCount = 1,
-            modifier = Modifier.fillMaxSize(),
+            userScrollEnabled = !editing,
+            // Recorded as a whole: pages kept composed off screen would otherwise overwrite the backdrop.
+            modifier = Modifier.fillMaxSize().backdropSource(LocalBackdrop.current),
         ) { index ->
             var ready by remember { mutableStateOf(index == pagerState.currentPage) }
-            if (ready) {
+            if (editing && index == pagerState.currentPage) {
+                EditPageContent(vm, pages[index]) { overlay = it }
+            } else if (ready) {
                 WorkoutPageContent(vm, pages[index])
             } else {
                 LaunchedEffect(Unit) {
@@ -149,8 +174,19 @@ fun WorkoutScreen(todayRequests: Int = 0) {
         val current = pages[pagerState.currentPage.coerceIn(pages.indices)]
         GlassHeader(
             backdrop = LocalBackdrop.current,
+            endPadding = Dimens.Gutter,
             modifier = Modifier.pointerInput(pages.size) { detectTapGestures(onLongPress = { toToday() }) },
         ) {
+            if (editing) {
+                Text(
+                    text = stringResource(R.string.edit_program),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LiftbookColors.Text,
+                    modifier = Modifier.weight(1f),
+                )
+                HeaderIconButton(LiftbookIcons.Check, stringResource(R.string.done), LiftbookColors.Text) { editing = false }
+                return@GlassHeader
+            }
             Text(
                 text = stringResource(R.string.header_date, headerDate.format(current.date), current.date.isoWeek()),
                 style = MaterialTheme.typography.bodyMedium,
@@ -165,6 +201,57 @@ fun WorkoutScreen(todayRequests: Int = 0) {
                 done = state.doneDates.count { it.weekKey() == week },
                 total = maxOf(WorkoutsPerWeek, inWeek.size),
             )
+            Spacer(Modifier.weight(1f))
+            Box {
+                var menu by remember { mutableStateOf(false) }
+                HeaderIconButton(LiftbookIcons.More, stringResource(R.string.more_options), LiftbookColors.TextSecondary) { menu = true }
+                DropdownMenu(
+                    expanded = menu,
+                    onDismissRequest = { menu = false },
+                    shape = RoundedCornerShape(Dimens.CardRadius),
+                    containerColor = LiftbookColors.Surface3,
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.edit_program)) },
+                        onClick = {
+                            menu = false
+                            editing = true
+                        },
+                    )
+                }
+            }
+        }
+
+        val page = current
+        val shown = vm.page(page).collectAsStateWithLifecycle().value?.exercises.orEmpty()
+        val indexOf = { key: String -> shown.indexOfFirst { it.key == key } }
+        val canFollowing = vm.canEditFollowing(page)
+        when (val o = overlay) {
+            is EditOverlay.Sheet -> shown.firstOrNull { it.key == o.key }?.let { ex ->
+                EditSheet(
+                    exercise = ex,
+                    canEditFollowing = canFollowing,
+                    onSwap = { overlay = EditOverlay.Swap(o.key) },
+                    onSave = { update, scope, step, bar ->
+                        val i = indexOf(o.key)
+                        if (i >= 0) vm.saveExercise(page, ex, update(i), scope, step, bar)
+                        overlay = null
+                    },
+                    onDismiss = { overlay = null },
+                )
+            }
+            is EditOverlay.Swap -> shown.firstOrNull { it.key == o.key }?.let { ex ->
+                ExercisePicker(vm, ex, canFollowing, onPick = { id, name, scope ->
+                    val i = indexOf(o.key)
+                    if (i >= 0) vm.edit(page, PlanEdit.Swap(i, id), scope, UndoEvent.Kind.Swapped, name)
+                    overlay = null
+                }, onDismiss = { overlay = EditOverlay.Sheet(o.key) })
+            }
+            EditOverlay.Add -> ExercisePicker(vm, null, canFollowing, onPick = { id, _, scope ->
+                vm.edit(page, PlanEdit.Add(id), scope)
+                overlay = null
+            }, onDismiss = { overlay = null })
+            null -> Unit
         }
 
         SnackbarHost(
@@ -172,7 +259,7 @@ fun WorkoutScreen(todayRequests: Int = 0) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = NavBarMargin + NavBarHeight + 8.dp, start = Dimens.Gutter, end = Dimens.Gutter),
+                .padding(bottom = if (editing) 16.dp else NavBarMargin + NavBarHeight + 8.dp, start = Dimens.Gutter, end = Dimens.Gutter),
         ) { data ->
             Snackbar(
                 snackbarData = data,
@@ -204,7 +291,6 @@ private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage) {
         state = rememberPrefetchingListState(),
         modifier = Modifier
             .fillMaxSize()
-            .backdropSource(LocalBackdrop.current)
             .testTag("workout_list"),
         contentPadding = screenContentPadding(),
     ) {
@@ -375,3 +461,17 @@ internal fun ExpandBody(visible: Boolean, content: @Composable () -> Unit) {
 }
 
 internal fun Modifier.headerHeight() = heightIn(min = 68.dp)
+
+@Composable
+private fun HeaderIconButton(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+    }
+}

@@ -18,6 +18,7 @@ data class PlannedExerciseRow(
     val primaryMuscles: List<Muscle>,
     val equipment: Equipment,
     val incrementGrams: Int,
+    val barGrams: Int?,
     val howToUrl: String?,
     val position: Int,
     val repMin: Int,
@@ -35,6 +36,7 @@ data class WorkoutExerciseRow(
     val primaryMuscles: List<Muscle>,
     val equipment: Equipment,
     val incrementGrams: Int,
+    val barGrams: Int?,
     val howToUrl: String?,
     val position: Int,
     val repMin: Int,
@@ -51,8 +53,33 @@ data class LibraryRow(
     val inProgram: Boolean,
 )
 
+/** An exercise as the swap / add picker lists it. */
+data class PickerRow(
+    val id: Long,
+    val name: String,
+    val primaryMuscles: List<Muscle>,
+    val rating: Int,
+    val unavailable: Boolean,
+)
+
 @Dao
 interface ExerciseDao {
+    @Query(
+        """
+        SELECT e.id, e.name, e.primaryMuscles, e.rating,
+               EXISTS(
+                   SELECT 1 FROM exercise_tag et JOIN tag t ON t.id = et.tagId
+                   WHERE et.exerciseId = e.id AND t.kind = 'Unavailable'
+               ) AS unavailable
+        FROM exercise e
+        ORDER BY e.name COLLATE NOCASE
+        """
+    )
+    fun pickerRows(): Flow<List<PickerRow>>
+
+    @Query("UPDATE exercise SET incrementGrams = :incrementGrams, barGrams = :barGrams WHERE id = :id")
+    suspend fun updateWeights(id: Long, incrementGrams: Int, barGrams: Int?)
+
     @Insert
     suspend fun insertAll(exercises: List<ExerciseEntity>): List<Long>
 
@@ -102,7 +129,7 @@ interface ProgramDao {
 
     @Query(
         """
-        SELECT pe.id, pe.dayId, pe.exerciseId, e.name, e.primaryMuscles, e.equipment, e.incrementGrams, e.howToUrl,
+        SELECT pe.id, pe.dayId, pe.exerciseId, e.name, e.primaryMuscles, e.equipment, e.incrementGrams, e.barGrams, e.howToUrl,
                pe.position, pe.repMin, pe.repMax, pe.setTypes, pe.note
         FROM program_exercise pe
         JOIN exercise e ON e.id = pe.exerciseId
@@ -114,6 +141,12 @@ interface ProgramDao {
         """
     )
     fun activeDayExercises(): Flow<List<PlannedExerciseRow>>
+
+    @Query("SELECT * FROM program_exercise WHERE dayId = :dayId ORDER BY position")
+    suspend fun dayRows(dayId: Long): List<ProgramExerciseEntity>
+
+    @Query("DELETE FROM program_exercise WHERE dayId = :dayId")
+    suspend fun clearDay(dayId: Long)
 }
 
 @Dao
@@ -132,7 +165,7 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT we.id, we.workoutId, we.exerciseId, e.name, e.primaryMuscles, e.equipment, e.incrementGrams, e.howToUrl,
+        SELECT we.id, we.workoutId, we.exerciseId, e.name, e.primaryMuscles, e.equipment, e.incrementGrams, e.barGrams, e.howToUrl,
                we.position, we.repMin, we.repMax, we.setTypes, we.note
         FROM workout_exercise we
         JOIN exercise e ON e.id = we.exerciseId
@@ -207,4 +240,22 @@ interface WorkoutDao {
 
     @Query("UPDATE workout SET feel = :feel WHERE id = :id")
     suspend fun updateFeel(id: Long, feel: Int?)
+
+    @Query("SELECT * FROM workout WHERE id = :id")
+    suspend fun workout(id: Long): WorkoutEntity?
+
+    @Query("DELETE FROM workout WHERE id = :id")
+    suspend fun deleteWorkout(id: Long)
+
+    @Query("SELECT * FROM workout_exercise WHERE workoutId = :workoutId ORDER BY position")
+    suspend fun workoutRows(workoutId: Long): List<WorkoutExerciseEntity>
+
+    @Query("SELECT s.* FROM set_log s JOIN workout_exercise we ON we.id = s.workoutExerciseId WHERE we.workoutId = :workoutId")
+    suspend fun workoutLogs(workoutId: Long): List<SetLogEntity>
+
+    @Query("DELETE FROM workout_exercise WHERE workoutId = :workoutId")
+    suspend fun clearWorkout(workoutId: Long)
+
+    @Insert
+    suspend fun insertExercises(exercises: List<WorkoutExerciseEntity>): List<Long>
 }

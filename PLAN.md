@@ -92,8 +92,10 @@ Entered from the overflow menu (*Edit program*); a check icon button in the head
 - Drag handle on each row, long-press to reorder (`sh.calvin.reorderable`).
 - Tap a row to open the edit sheet: sets and rep range steppers, set types (one chip per set, tap cycles warm-up / working / drop / failure), swipe step (1 / 2.5 / 5 / 10 kg), bar weight (bar exercises only), note, Swap, scope (This workout only / All following), Save.
 - **Swap exercise**: a full-screen picker with search; same-muscle exercises first, others below, disliked or Not in my gym exercises hidden, liked ones first (with a count). Scope choice and "Swap to X" at the bottom.
-- Add exercise; remove one by swiping its row right-to-left (Undo snackbar, no trash icon). Add / remove program day (for A/B rotations later).
-- Scope on save: "This workout only" vs "All following workouts". Default: all following.
+- Add exercise; remove one by swiping its row right-to-left (Undo snackbar, no trash icon). Add / remove program day is deferred until an A/B rotation is needed.
+- Scope on save: "This workout only" vs "All following workouts". Default: all following. Past workouts only offer "This workout only".
+- Reorder, add and remove use the default scope; each shows an Undo snackbar that restores the exact rows and logs.
+- "All following" edits the template and, if today's workout is already stored, that workout too. A swapped exercise drops the old exercise's logs from that workout.
 
 ### 3.3 Sessions
 

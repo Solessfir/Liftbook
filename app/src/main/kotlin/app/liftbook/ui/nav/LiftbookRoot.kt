@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ fun LiftbookRoot() {
     // Read only inside graphicsLayer, so hiding the bar never recomposes anything.
     val navOffset = remember { mutableFloatStateOf(0f) }
     val todayRequests = remember { mutableIntStateOf(0) }
+    val navHidden = remember { mutableStateOf(false) }
     val hideOnScroll = remember(hideRange) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -70,7 +72,7 @@ fun LiftbookRoot() {
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             entryProvider = entryProvider {
-                entry<WorkoutKey> { WorkoutScreen(todayRequests.intValue) }
+                entry<WorkoutKey> { WorkoutScreen(todayRequests.intValue) { navHidden.value = it } }
                 entry<StatsKey> { StatsScreen() }
                 entry<ExercisesKey> { ExercisesScreen() }
             },
@@ -94,7 +96,7 @@ fun LiftbookRoot() {
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(NavBarMargin)
                 .fillMaxWidth()
-                .graphicsLayer { translationY = navOffset.floatValue },
+                .graphicsLayer { translationY = if (navHidden.value) hideRange * 2 else navOffset.floatValue },
         )
     }
     }

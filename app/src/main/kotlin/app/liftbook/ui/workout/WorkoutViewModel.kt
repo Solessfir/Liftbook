@@ -3,11 +3,15 @@ package app.liftbook.ui.workout
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.liftbook.data.EditScope
 import app.liftbook.data.PageData
+import app.liftbook.data.PlanEdit
 import app.liftbook.data.PageExercise
 import app.liftbook.data.WorkoutPage
 import app.liftbook.data.WorkoutRepository
+import app.liftbook.data.db.PickerRow
 import app.liftbook.data.db.SetLogEntity
+import app.liftbook.data.model.Equipment
 import app.liftbook.data.model.MuscleGroup
 import app.liftbook.data.model.SetType
 import app.liftbook.ui.displayText
@@ -40,6 +44,9 @@ data class SetUi(
 
 @Immutable
 data class ExerciseUi(
+    /** Stable across reorders: the exercise and which occurrence of it this is. */
+    val key: String,
+    val exerciseId: Long,
     val position: Int,
     val name: String,
     val muscles: String,
@@ -52,6 +59,12 @@ data class ExerciseUi(
     val plates: String?,
     val note: String?,
     val incrementGrams: Int,
+    val equipment: Equipment,
+    /** Empty bar for the plate hint, null for non-bar exercises. */
+    val barGrams: Int?,
+    val barOverride: Int?,
+    val repMin: Int,
+    val repMax: Int,
     val howToUrl: String,
     /** Every open set has values, so one tap can log them all. */
     val canLogAll: Boolean,
@@ -76,7 +89,7 @@ data class WorkoutUiState(
 
 /** A change that can be taken back from the snackbar. */
 class UndoEvent(val kind: Kind, val exerciseName: String, internal val undo: suspend () -> Unit) {
-    enum class Kind { Logged, SetRemoved }
+    enum class Kind { Logged, SetRemoved, Removed, Swapped }
 }
 
 /** Values typed or swiped on a set that isn't logged yet. */
@@ -176,6 +189,38 @@ class WorkoutViewModel(private val repository: WorkoutRepository) : ViewModel() 
         }
     }
 
+    val picker: StateFlow<List<PickerRow>> =
+        repository.pickerRows().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Later workouts follow the template, so only today and later can change it. */
+    fun canEditFollowing(page: WorkoutPage): Boolean = !page.date.isBefore(LocalDate.now())
+
+    fun defaultScope(page: WorkoutPage): EditScope =
+        if (canEditFollowing(page)) EditScope.Following else EditScope.ThisWorkout
+
+    /** A change to the exercise list; [kind] adds an undo snackbar naming [name]. */
+    fun edit(page: WorkoutPage, edit: PlanEdit, scope: EditScope, kind: UndoEvent.Kind? = null, name: String = "") {
+        write {
+            val data = latest[page.cacheKey] ?: return@write
+            val snapshot = repository.edit(page, data.exercises, edit, scope)
+            // Drafts are keyed by position, which a structural change shifts.
+            if (edit !is PlanEdit.Update) {
+                drafts.update { d -> d.filterKeys { it.date != page.date || it.workoutPosition != page.position } }
+            }
+            if (kind != null) undoEvents.send(UndoEvent(kind, name) { repository.undo(snapshot) })
+        }
+    }
+
+    /** Saves the edit sheet: the plan row, plus the exercise's own swipe step and bar. */
+    fun saveExercise(page: WorkoutPage, exercise: ExerciseUi, update: PlanEdit.Update, scope: EditScope, incrementGrams: Int, barGrams: Int?) {
+        write {
+            if (incrementGrams != exercise.incrementGrams || barGrams != exercise.barOverride) {
+                repository.updateExerciseWeights(exercise.exerciseId, incrementGrams, barGrams)
+            }
+        }
+        edit(page, update, scope)
+    }
+
     fun setFeel(page: WorkoutPage, feel: Int?) {
         write {
             val (workoutId, _) = materialized(page) ?: return@write
@@ -249,7 +294,11 @@ class WorkoutViewModel(private val repository: WorkoutRepository) : ViewModel() 
                 }
                 val open = sets.filter { !it.done }
                 val current = open.firstOrNull() ?: sets.lastOrNull()
+                val occurrence = exercises.take(exercises.indexOf(ex)).count { it.exerciseId == ex.exerciseId }
+                val bar = ex.barGrams ?: barGrams(ex.equipment)
                 ExerciseUi(
+                    key = "${ex.exerciseId}-$occurrence",
+                    exerciseId = ex.exerciseId,
                     position = ex.position,
                     name = ex.name,
                     muscles = ex.primaryMuscles.displayText(),
@@ -258,9 +307,14 @@ class WorkoutViewModel(private val repository: WorkoutRepository) : ViewModel() 
                     doneCount = sets.size - open.size,
                     sets = sets,
                     lastTime = prev.takeIf { it.isNotEmpty() }?.let { p -> setsSummary(p.map { SetValues(it.weightGrams, it.reps) }) },
-                    plates = barGrams(ex.equipment)?.let { bar -> current?.weightGrams?.let { platesPerSide(it, bar) } },
+                    plates = bar?.let { b -> current?.weightGrams?.let { platesPerSide(it, b) } },
                     note = ex.note,
                     incrementGrams = ex.incrementGrams,
+                    equipment = ex.equipment,
+                    barGrams = bar,
+                    barOverride = ex.barGrams,
+                    repMin = ex.repMin,
+                    repMax = ex.repMax,
                     howToUrl = ex.howToUrl ?: videoSearch(ex.name),
                     canLogAll = open.isNotEmpty() && open.all { it.weightGrams != null && it.reps != null },
                 )

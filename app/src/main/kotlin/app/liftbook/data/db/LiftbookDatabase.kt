@@ -1,5 +1,6 @@
 package app.liftbook.data.db
 
+import androidx.room3.AutoMigration
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
@@ -19,7 +20,8 @@ import androidx.room3.RoomDatabase
         FocusNoteEntity::class,
         BodyWeightEntity::class,
     ],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @ColumnTypeConverters(Converters::class)
 abstract class LiftbookDatabase : RoomDatabase() {
