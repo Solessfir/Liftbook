@@ -79,6 +79,7 @@ Training is a full-body program done 3 times a week, so the home screen pages by
 - **Prefill** = the last lifted values for that exercise and set. The first time an exercise is done the values are empty and the first tap asks for them. No progression targets.
 - **Editing values**: weight and reps are separate chips on every set, so each set can differ (12, 12, 10). Swipe a chip left/right to decrement/increment (weight by the exercise's increment, reps by 1) with a haptic tick per step; tap it to type a number directly. Changing a value does not log the set; ✓ does.
 - **Extra or fewer sets**: swipe a set row (outside its value chips) left-to-right to add one more set below it with the same values; right-to-left removes the set (Undo snackbar). Both apply to this workout only; the template keeps its set count.
+- **Plate hint**: for barbell and EZ-bar exercises the expanded row's caption adds the plates per side for the current weight, e.g. `Per side: 20 + 20` for 100 kg on a 20 kg bar. Greedy over the available plates (Settings, default 25 / 20 / 15 / 10 / 5 / 2.5 / 1.25 kg); a weight the plates can't make exactly gets a `≈`. Derived on the fly, nothing stored. Bar weight is per exercise (default 20 kg barbell, 10 kg EZ bar), set in the edit sheet.
 - **Fixing mistakes**: tap a done ✓ to un-log the set. Logged sets keep their editable chips, so a wrong weight or rep count is fixed in place.
 - **Feel**: an optional segmented 1-10 control at the end of the list for the whole workout (tap the selected value again to clear). Unset by default.
 - **First run**: with no history the value chips show `–` and the caption reads "First time · swipe or tap a value to set it". One-tap exercise logging is disabled until values exist.
@@ -89,7 +90,7 @@ Training is a full-body program done 3 times a week, so the home screen pages by
 
 Entered from the overflow menu (*Edit program*); a check icon button in the header (same style and spot as the overflow menu button) exits.
 - Drag handle on each row, long-press to reorder (`sh.calvin.reorderable`).
-- Tap a row to open the edit sheet: sets and rep range steppers, set types (one chip per set, tap cycles warm-up / working / drop / failure), swipe step (1 / 2.5 / 5 / 10 kg), note, Swap, scope (This workout only / All following), Save.
+- Tap a row to open the edit sheet: sets and rep range steppers, set types (one chip per set, tap cycles warm-up / working / drop / failure), swipe step (1 / 2.5 / 5 / 10 kg), bar weight (bar exercises only), note, Swap, scope (This workout only / All following), Save.
 - **Swap exercise**: a full-screen picker with search; same-muscle exercises first, others below, disliked or Not in my gym exercises hidden, liked ones first (with a count). Scope choice and "Swap to X" at the bottom.
 - Add exercise; remove one by swiping its row right-to-left (Undo snackbar, no trash icon). Add / remove program day (for A/B rotations later).
 - Scope on save: "This workout only" vs "All following workouts". Default: all following.
@@ -229,12 +230,13 @@ Considered and rejected: Flutter / React Native / Compose Multiplatform (Android
 ## 5. Data model
 
 ```
-Exercise(id, name, aliases, primaryMuscles, secondaryMuscles, equipment, incrementGrams, howToUrl, isCustom, rating)
+Exercise(id, name, aliases, primaryMuscles, secondaryMuscles, equipment, incrementGrams, barGrams?, howToUrl, isCustom, rating)
     -- rating = -1 dislike, 0 none, 1 like
 Tag(id, name, kind)
     -- kind = UNAVAILABLE (built-in, one row) or CUSTOM
 ExerciseTag(exerciseId, tagId)
     -- incrementGrams is the swipe step for weight
+    -- barGrams is the empty bar for the plate hint; null for non-bar equipment
     -- muscles are a fixed MuscleGroup enum, not free text
 
 Program(id, name, isActive)
@@ -289,7 +291,7 @@ Practices:
 ## 7. Milestones
 
 1. **Skeleton** - project setup, theme (dark, monochrome), floating nav bar, Room 3 schema, seed exercises, seed the program from the screenshot. Macrobenchmark module, Baseline Profile generator, JankStats, R8 full mode.
-2. **Workout view** - pager by workout, rows with expand, one-tap exercise logging, swipe/tap value editing, last-session caption, feel slider, `(?)` Custom Tab.
+2. **Workout view** - pager by workout, rows with expand, one-tap exercise logging, swipe/tap value editing, set add/remove swipes, history editing, plate hint, last-session caption, feel slider, `(?)` Custom Tab.
 3. **Edit mode** - reorder, edit sets/reps/types/increment, swap, add/delete, apply-scope choice.
 4. **Sessions** - session button, auto-start/stop, bulk-logging detection, keep-screen-on.
 5. **Markdown + AI round-trip** - exporter, parser, diff preview, auto-export folder, round-trip tests, export for AI, share-target import, focus notes.
