@@ -30,7 +30,7 @@ Takeaways for a personal app:
 
 ### Platform
 
-- **Health Connect**: write the inferred `ExerciseSessionRecord` with `EXERCISE_TYPE_STRENGTH_TRAINING` (start/end time) so gym time shows up in Google Fit / watch apps. Read `WeightRecord` for body weight trend if a smart scale is used. Sets/reps/loads are not representable there, so the local DB stays the source of truth.
+- **Health Connect**: write the inferred `ExerciseSessionRecord` with `EXERCISE_TYPE_STRENGTH_TRAINING` (start/end time) so gym time shows up in Google Fit / watch apps. Read `WeightRecord` for body weight trend if a smart scale is used. Sets/reps/loads are not representable there, so the local DB stays the source of truth. Off by default; switched on in Settings, which requests the two permissions. Sync runs a couple of seconds after the app comes to the front and whenever a session ends. Bulk-logged sessions (no real duration) are never written. Weights are read for the last year, latest reading per day; a weight typed into Liftbook wins on the same day.
 
 ## 2. UX/UI guidelines (Android / Material 3)
 
@@ -226,7 +226,7 @@ Latest stable versions, checked against Google Maven / Maven Central on 2026-12-
 | UI | Jetpack Compose + Material 3 Expressive | BOM 2026.12.00 (UI 1.13.1, Material 3 1.5.0) | `HorizontalFloatingToolbar` for the floating nav; Expressive opt-ins are acceptable |
 | Architecture | Single activity, MVVM + UDF (ViewModel + `StateFlow`) | Lifecycle 2.11.1, Activity Compose 1.13.0 | Google's recommended app architecture |
 | DB | Room 3 + bundled SQLite driver | Room 3.0.3, `sqlite-bundled` 2.7.1 | Kotlin-first rewrite, coroutines throughout, KSP only |
-| Settings | DataStore (Preferences) | 1.3.0 | Units, auto-export folder |
+| Settings | DataStore (Preferences) | 1.3.0 | Health Connect switch, backup folder, available plates |
 | DI | Manual (one `AppContainer`) | - | A handful of ViewModels and one DB; no annotation processing or startup cost |
 | Navigation | Navigation 3 + `lifecycle-viewmodel-navigation3` | 1.2.2 / 2.11.1 | Compose-first, built-in predictive back; keys via kotlinx-serialization 1.13.0 |
 | Async | Coroutines + Flow | 1.11.0 | |

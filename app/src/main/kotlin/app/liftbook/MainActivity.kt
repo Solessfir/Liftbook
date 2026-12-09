@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.metrics.performance.JankStats
 import app.liftbook.ui.nav.LiftbookRoot
 import app.liftbook.ui.theme.LiftbookTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -42,6 +43,16 @@ class MainActivity : ComponentActivity() {
         receiveShare(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        val container = (application as LiftbookApp).container
+        // Off the startup path: Health Connect binds a system service.
+        container.appScope.launch {
+            delay(HealthDelayMs)
+            container.health.sync()
+        }
+    }
+
     override fun onStop() {
         super.onStop()
         val container = (application as LiftbookApp).container
@@ -69,5 +80,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val JANK_TAG = "LiftbookJank"
+        const val HealthDelayMs = 2_000L
     }
 }

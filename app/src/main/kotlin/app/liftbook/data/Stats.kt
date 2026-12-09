@@ -5,6 +5,7 @@ import app.liftbook.data.db.SessionEntity
 import app.liftbook.data.db.StatExercise
 import app.liftbook.data.db.StatSet
 import app.liftbook.data.markdown.e1rmGrams
+import app.liftbook.data.model.BodyWeightSource
 import app.liftbook.data.model.MuscleGroup
 import app.liftbook.data.model.SetType
 import java.time.DayOfWeek
@@ -159,7 +160,10 @@ fun computeStats(input: StatsInput): Stats {
     val totalMinutes = minuteSum.sum()
     val totalSessions = minuteCount.sum()
 
-    val weights = input.bodyWeights.sortedBy { it.date }
+    // One point per day; a typed entry wins over one read from Health Connect.
+    val weights = input.bodyWeights.groupBy { it.date }
+        .map { (_, day) -> day.firstOrNull { it.source == BodyWeightSource.Manual } ?: day.first() }
+        .sortedBy { it.date }
     val bodyWeight = weights.mapIndexedNotNull { i, e ->
         if (e.date.isBefore(first)) return@mapIndexedNotNull null
         val window = weights.subList(0, i + 1).filter { !it.date.isBefore(e.date.minusDays(6)) }

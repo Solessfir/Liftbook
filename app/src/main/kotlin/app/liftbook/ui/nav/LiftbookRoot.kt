@@ -43,6 +43,8 @@ import app.liftbook.ui.exercises.ExerciseDetailScreen
 import app.liftbook.ui.exercises.ExercisesScreen
 import app.liftbook.ui.stats.StatsScreen
 import app.liftbook.ui.workout.WorkoutScreen
+import app.liftbook.ui.settings.SettingsScreen
+import app.liftbook.ui.transfer.MenuAction
 import app.liftbook.ui.transfer.rememberTransferHost
 
 @Composable
@@ -56,7 +58,7 @@ fun LiftbookRoot() {
     val todayRequests = remember { mutableIntStateOf(0) }
     val navHidden = remember { mutableStateOf(false) }
     val app = LocalContext.current.applicationContext as LiftbookApp
-    val session = viewModel { SessionViewModel(app.container.sessionRepository, app.container.workoutRepository) }
+    val session = viewModel { SessionViewModel(app.container.sessionRepository, app.container.workoutRepository) { app.container.health.sync() } }
     val sessionRunning by session.running.collectAsStateWithLifecycle()
     val (transfer, transferHost) = rememberTransferHost()
     val view = LocalView.current
@@ -90,9 +92,12 @@ fun LiftbookRoot() {
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             entryProvider = entryProvider {
-                entry<WorkoutKey> { WorkoutScreen(todayRequests.intValue, { navHidden.value = it }, transfer::onMenu) }
+                entry<WorkoutKey> { WorkoutScreen(todayRequests.intValue, { navHidden.value = it }) { action ->
+                    if (action == MenuAction.Settings) backStack.add(SettingsKey) else transfer.onMenu(action)
+                } }
                 entry<StatsKey> { StatsScreen({ backStack.add(ExerciseKey(it)) }, { navHidden.value = it }) }
                 entry<ExercisesKey> { ExercisesScreen { backStack.add(ExerciseKey(it)) } }
+                entry<SettingsKey> { SettingsScreen({ transfer.onMenu(MenuAction.Backup) }) { backStack.removeLastOrNull() } }
                 entry<ExerciseKey> { ExerciseDetailScreen(it.id) { backStack.removeLastOrNull() } }
             },
         )

@@ -4,12 +4,18 @@ A personal, offline Android gym notebook: log a full-body workout in about one t
 
 ## Markdown and AI
 
-Everything in the ⋮ menu works offline through files, the clipboard and the share sheet:
+Export and import in the ⋮ menu work offline through files, the clipboard and the share sheet:
 
 - **Export Markdown**: the program, a week or the full history in the `liftbook/1` format (PLAN.md section 3.6).
 - **Export for AI**: one report with the program, recent logs and summaries, plus instructions for the reply. Paste it into any AI chat.
 - **Import**: share the AI's reply to Liftbook, or import from the clipboard or a file. A preview shows every change before it is applied, and Undo reverts it.
 - **Backup folder**: keeps `program.md` and one file per ISO week up to date in a folder you pick.
+
+## Settings
+
+- **Health Connect** (optional): writes each finished gym session as strength training and reads body weight for Stats. Off until you switch it on.
+- **Backup folder**: the folder for the Markdown backup.
+- **Plates**: the plates your gym has, used for the per-side hint.
 
 ## Build
 

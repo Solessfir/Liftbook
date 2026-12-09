@@ -33,6 +33,13 @@ interface SessionDao {
     )
     suspend fun setSpan(workoutId: Long): SetSpan
 
+    @Query("SELECT * FROM session WHERE endedAt IS NOT NULL AND healthConnectId IS NULL")
+    suspend fun unsynced(): List<SessionEntity>
+
+    /** [healthConnectId] is empty for a session that was looked at but had no real time to write. */
+    @Query("UPDATE session SET healthConnectId = :healthConnectId WHERE id = :id")
+    suspend fun markSynced(id: Long, healthConnectId: String)
+
     @Query("SELECT w.id, w.date FROM workout_exercise we JOIN workout w ON w.id = we.workoutId WHERE we.id = :workoutExerciseId")
     suspend fun workoutOf(workoutExerciseId: Long): WorkoutRef?
 }

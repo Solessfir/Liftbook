@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 
-enum class MenuAction { ExportAi, Import, Export, Backup }
+enum class MenuAction { ExportAi, Import, Export, Backup, Settings }
 
 enum class ExportKind { Program, Week, History }
 
@@ -71,7 +71,7 @@ class TransferViewModel(
             MenuAction.ExportAi -> viewModelScope.launch {
                 _overlay.value = TransferOverlay.Ai(transfer.aiReportText(LocalDate.now()))
             }
-            MenuAction.Backup -> Unit
+            MenuAction.Backup, MenuAction.Settings -> Unit
         }
     }
 

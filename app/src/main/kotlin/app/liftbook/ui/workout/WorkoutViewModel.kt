@@ -106,6 +106,7 @@ private data class DraftKey(val date: LocalDate, val workoutPosition: Int, val e
 class WorkoutViewModel(
     private val repository: WorkoutRepository,
     private val transfer: TransferRepository,
+    private val plates: Flow<List<Int>> = flowOf(DefaultPlatesGrams),
 ) : ViewModel() {
     private val drafts = MutableStateFlow<Map<DraftKey, Draft>>(emptyMap())
     private val pageFlows = HashMap<String, StateFlow<PageUi?>>()
@@ -126,9 +127,9 @@ class WorkoutViewModel(
 
     fun page(page: WorkoutPage): StateFlow<PageUi?> = pageFlows.getOrPut(page.cacheKey) {
         val showFocus = !page.date.isBefore(LocalDate.now())
-        combine(repository.page(page), drafts, if (showFocus) focus else flowOf(emptyMap())) { data, drafts, focus ->
+        combine(repository.page(page), drafts, if (showFocus) focus else flowOf(emptyMap()), plates) { data, drafts, focus, plates ->
             latest[page.cacheKey] = data
-            data.toUi(drafts, focus)
+            data.toUi(drafts, focus, plates)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     }
 
@@ -290,7 +291,7 @@ class WorkoutViewModel(
             (if (moves) k.copy(set = k.set + delta) else k) to v
         }
 
-    private fun PageData.toUi(drafts: Map<DraftKey, Draft>, focus: Map<Long, FocusRow>): PageUi {
+    private fun PageData.toUi(drafts: Map<DraftKey, Draft>, focus: Map<Long, FocusRow>, plates: List<Int>): PageUi {
         val logsByExercise = logs.groupBy { it.workoutExerciseId }
         val previousByExercise = previous.groupBy { it.exerciseId }
         return PageUi(
@@ -328,7 +329,7 @@ class WorkoutViewModel(
                     doneCount = sets.size - open.size,
                     sets = sets,
                     lastTime = prev.takeIf { it.isNotEmpty() }?.let { p -> setsSummary(p.map { SetValues(it.weightGrams, it.reps) }) },
-                    plates = bar?.let { b -> current?.weightGrams?.let { platesPerSide(it, b) } },
+                    plates = bar?.let { b -> current?.weightGrams?.let { platesPerSide(it, b, plates) } },
                     note = ex.note,
                     incrementGrams = ex.incrementGrams,
                     equipment = ex.equipment,

@@ -53,7 +53,7 @@ class StatsRepository(
         }.flowOn(Dispatchers.Default)
     }
 
-    fun lastBodyWeight(): Flow<BodyWeightEntity?> = dao.bodyWeights().map { it.lastOrNull() }
+    fun lastBodyWeight(): Flow<BodyWeightEntity?> = dao.bodyWeights().map { it.maxByOrNull { e -> e.date } }
 
     /** Saves today's manual entry, replacing an earlier one from the same day; returns the undo. */
     suspend fun saveBodyWeight(date: LocalDate, grams: Int): suspend () -> Unit {

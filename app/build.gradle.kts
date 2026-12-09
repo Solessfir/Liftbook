@@ -111,6 +111,7 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.browser)
+    implementation(libs.androidx.health.connect)
     implementation(libs.reorderable)
     implementation(libs.kotlinx.serialization.core)
 

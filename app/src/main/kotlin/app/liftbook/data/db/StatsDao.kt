@@ -87,6 +87,12 @@ interface StatsDao {
     @Query("SELECT * FROM body_weight WHERE date = :date AND source = 'Manual'")
     suspend fun manualWeightOn(date: LocalDate): BodyWeightEntity?
 
+    @Query("DELETE FROM body_weight WHERE source = 'HealthConnect' AND date >= :from")
+    suspend fun deleteHealthWeights(from: LocalDate)
+
+    @Query("SELECT date FROM body_weight WHERE source = 'Manual' AND date >= :from")
+    suspend fun manualWeightDates(from: LocalDate): List<LocalDate>
+
     @Query("SELECT * FROM exercise WHERE id = :id")
     fun exercise(id: Long): Flow<ExerciseEntity?>
 

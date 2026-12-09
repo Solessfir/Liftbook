@@ -5,6 +5,7 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.liftbook.data.ProgramRepository
 import app.liftbook.data.BackupWriter
+import app.liftbook.data.HealthSync
 import app.liftbook.data.SessionRepository
 import app.liftbook.data.StatsRepository
 import app.liftbook.data.SettingsStore
@@ -42,6 +43,8 @@ class AppContainer(context: Context) {
     val transferRepository by lazy { TransferRepository(database, seeder) }
 
     val settings by lazy { SettingsStore(appContext) }
+
+    val health by lazy { HealthSync(appContext, database, settings) }
 
     val backup by lazy { BackupWriter(appContext, transferRepository, settings) }
 

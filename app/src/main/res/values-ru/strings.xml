@@ -169,4 +169,12 @@
     <string name="top_set">Лучший подход</string>
     <string name="e1rm">Расчётный 1ПМ</string>
     <string name="feel_value">Самочувствие %d</string>
+    <string name="settings">Настройки</string>
+    <string name="health_connect">Health Connect</string>
+    <string name="health_connect_caption">Записывает тренировки и читает вес тела. Данные не покидают телефон.</string>
+    <string name="health_connect_missing">Health Connect недоступен на этом телефоне.</string>
+    <string name="health_rationale">Liftbook записывает каждую завершённую тренировку (время начала и конца) в Health Connect и читает вес тела для экрана статистики. Данные остаются на телефоне: у Liftbook нет доступа в интернет, аккаунтов и аналитики.</string>
+    <string name="backup_off">Выключено. Нажмите, чтобы выбрать папку.</string>
+    <string name="plates">Блины</string>
+    <string name="plates_caption">Блины в вашем зале, для подсказки на сторону.</string>
 </resources>

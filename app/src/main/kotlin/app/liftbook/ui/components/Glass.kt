@@ -2,6 +2,7 @@ package app.liftbook.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -18,7 +19,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.DrawModifierNode
@@ -38,17 +38,26 @@ import app.liftbook.ui.theme.LiftbookColors
  * re-recording the glass.
  */
 @Stable
-class Backdrop internal constructor(internal val layer: GraphicsLayer) {
-    internal var origin = Offset.Zero
+class Backdrop internal constructor() {
+    // Each screen records into its own layer and glass blurs the newest one. A single shared layer
+    // let a screen that was leaving overwrite the recording of the screen that replaced it.
+    private val sources = mutableStateListOf<BackdropSource>()
+
+    /** Read during draw, so glass redraws when the screen underneath changes. */
+    internal val top: BackdropSource? get() = sources.lastOrNull()
+
+    internal fun attach(source: BackdropSource) { sources += source }
+    internal fun detach(source: BackdropSource) { sources -= source }
+}
+
+internal class BackdropSource(val layer: GraphicsLayer) {
+    var origin = Offset.Zero
 }
 
 val LocalBackdrop = staticCompositionLocalOf<Backdrop> { error("No Backdrop provided") }
 
 @Composable
-fun rememberBackdrop(): Backdrop {
-    val layer = rememberGraphicsLayer()
-    return remember(layer) { Backdrop(layer) }
-}
+fun rememberBackdrop(): Backdrop = remember { Backdrop() }
 
 /**
  * Records this content for [glass] surfaces. The [background] is painted into the recording: glass
@@ -80,15 +89,35 @@ private data class BackdropSourceElement(
     }
 }
 
-private class BackdropSourceNode(var backdrop: Backdrop, var background: Color) :
+private class BackdropSourceNode(backdrop: Backdrop, var background: Color) :
     Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
+    private var source: BackdropSource? = null
+
+    var backdrop: Backdrop = backdrop
+        set(value) {
+            if (value === field) return
+            source?.let { field.detach(it); value.attach(it) }
+            field = value
+        }
+
+    override fun onAttach() {
+        source = BackdropSource(requireGraphicsContext().createGraphicsLayer()).also { backdrop.attach(it) }
+    }
+
+    override fun onDetach() {
+        source?.let {
+            backdrop.detach(it)
+            requireGraphicsContext().releaseGraphicsLayer(it.layer)
+        }
+        source = null
+    }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-        backdrop.origin = coordinates.positionInRoot()
+        source?.origin = coordinates.positionInRoot()
     }
 
     override fun ContentDrawScope.draw() {
-        val layer = backdrop.layer
+        val layer = source?.layer ?: return drawContent()
         layer.record {
             drawRect(background)
             this@draw.drawContent()
@@ -145,15 +174,16 @@ private class GlassNode(
 
     override fun ContentDrawScope.draw() {
         val layer = blurLayer
-        if (layer != null && size.minDimension > 0f) {
+        val source = backdrop.top
+        if (layer != null && source != null && size.minDimension > 0f) {
             // Blur a quarter-resolution copy: the result is smooth anyway and costs 1/16 of the fill.
             val small = IntSize(ceil(size.width * Downsample).toInt(), ceil(size.height * Downsample).toInt())
             val radius = blur.toPx() * Downsample
             layer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-            val offset = backdrop.origin - position
+            val offset = source.origin - position
             layer.record(small) {
                 scale(Downsample, Downsample, pivot = Offset.Zero) {
-                    translate(offset.x, offset.y) { drawLayer(backdrop.layer) }
+                    translate(offset.x, offset.y) { drawLayer(source.layer) }
                 }
             }
             clip.rewind()

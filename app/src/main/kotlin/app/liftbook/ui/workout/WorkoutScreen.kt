@@ -98,7 +98,7 @@ private val MenuItems = listOf(
     MenuAction.ExportAi to R.string.menu_export_ai,
     MenuAction.Import to R.string.menu_import,
     MenuAction.Export to R.string.menu_export,
-    MenuAction.Backup to R.string.menu_backup,
+    MenuAction.Settings to R.string.settings,
 )
 
 private val headerDate = DateTimeFormatter.ofPattern("EEE, MMM d")
@@ -111,7 +111,7 @@ private val CardShape = RoundedCornerShape(Dimens.CardRadius)
 @Composable
 fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {}, onMenu: (MenuAction) -> Unit = {}) {
     val app = LocalContext.current.applicationContext as LiftbookApp
-    val vm = viewModel { WorkoutViewModel(app.container.workoutRepository, app.container.transferRepository) }
+    val vm = viewModel { WorkoutViewModel(app.container.workoutRepository, app.container.transferRepository, app.container.settings.plates) }
     val state by vm.state.collectAsStateWithLifecycle()
     val pages = state.pages
     if (!state.loaded || pages.isEmpty()) {
