@@ -1,0 +1,55 @@
+# Liftbook
+
+A personal, offline Android gym notebook: log a full-body workout in about one tap per exercise, see what you lifted last time, and keep everything on the phone. See `PLAN.md` for the product spec and `AGENTS.md` for engineering rules.
+
+## Build
+
+Requirements: JDK 21 and the Android SDK (platform `android-37.2`, build-tools `37.0.0`). Point `local.properties` at the SDK:
+
+```properties
+sdk.dir=/path/to/Android/Sdk
+```
+
+```sh
+./gradlew assembleRelease          # app/build/outputs/apk/release/app-release.apk
+./gradlew testDebugUnitTest        # unit tests
+```
+
+## Signing
+
+Release builds use a release key when one is configured, otherwise the debug key. Configure it in `local.properties` (never committed):
+
+```properties
+liftbook.keystore=/path/to/release.jks
+liftbook.keystorePassword=...
+liftbook.keyAlias=liftbook
+liftbook.keyPassword=...
+```
+
+CI reads the same values from the `LIFTBOOK_KEYSTORE*` / `LIFTBOOK_KEY_*` environment variables. Use the same key everywhere, or Android refuses to update an installed build.
+
+## Performance
+
+Benchmarks run on a connected device (the target is a Galaxy S24), unlocked and with the screen on:
+
+```sh
+./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest   # startup and scroll
+./gradlew :app:generateReleaseBaselineProfile               # refresh the Baseline Profile
+```
+
+Smoothness is judged by missed vsyncs during flings, counted from SurfaceFlinger's present timestamps:
+
+```sh
+scripts/present_jank.sh app.liftbook .MainActivity   # needs adb; SERIAL=<device> if several are connected
+```
+
+## Releases
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`: unit tests, a signed release build, and a GitHub release with the APK attached. It needs these repository secrets:
+
+| Secret | Value |
+|---|---|
+| `LIFTBOOK_KEYSTORE_BASE64` | `base64 -w0 release.jks` |
+| `LIFTBOOK_KEYSTORE_PASSWORD` | keystore password |
+| `LIFTBOOK_KEY_ALIAS` | key alias |
+| `LIFTBOOK_KEY_PASSWORD` | key password |

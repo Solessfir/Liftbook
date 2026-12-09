@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-37.2 build-tools;37.0.0"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Decode signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LIFTBOOK_KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - name: Test and build
+        env:
+          LIFTBOOK_KEYSTORE: ${{ runner.temp }}/release.jks
+          LIFTBOOK_KEYSTORE_PASSWORD: ${{ secrets.LIFTBOOK_KEYSTORE_PASSWORD }}
+          LIFTBOOK_KEY_ALIAS: ${{ secrets.LIFTBOOK_KEY_ALIAS }}
+          LIFTBOOK_KEY_PASSWORD: ${{ secrets.LIFTBOOK_KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest assembleRelease
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="Liftbook-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          gh release create "$GITHUB_REF_NAME" "$apk" --title "$GITHUB_REF_NAME" --generate-notes

@@ -1,0 +1,96 @@
+package app.liftbook.ui.nav
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import app.liftbook.ui.components.backdropSource
+import app.liftbook.ui.components.rememberBackdrop
+import app.liftbook.ui.exercises.ExercisesScreen
+import app.liftbook.ui.stats.StatsScreen
+import app.liftbook.ui.workout.WorkoutScreen
+
+@Composable
+fun LiftbookRoot() {
+    val backStack = rememberNavBackStack(WorkoutKey)
+    val backdrop = rememberBackdrop()
+    val density = LocalDensity.current
+    val hideRange = with(density) { (NavBarHeight + 48.dp).toPx() }
+    // Read only inside graphicsLayer, so hiding the bar never recomposes anything.
+    val navOffset = remember { mutableFloatStateOf(0f) }
+    val hideOnScroll = remember(hideRange) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                navOffset.floatValue = (navOffset.floatValue - consumed.y).coerceIn(0f, hideRange)
+                return Offset.Zero
+            }
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .semantics { testTagsAsResourceId = true },
+    ) {
+        NavDisplay(
+            backStack = backStack,
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(hideOnScroll)
+                .backdropSource(backdrop),
+            onBack = { backStack.removeLastOrNull() },
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+            ),
+            entryProvider = entryProvider {
+                entry<WorkoutKey> { WorkoutScreen() }
+                entry<StatsKey> { StatsScreen() }
+                entry<ExercisesKey> { ExercisesScreen() }
+            },
+        )
+
+        val top = backStack.lastOrNull() ?: WorkoutKey
+        FloatingNavBar(
+            selected = top,
+            onSelect = { key ->
+                navOffset.floatValue = 0f
+                if (key != top) {
+                    // Workout is the root; other tabs sit one level above it so back returns there.
+                    while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                    if (key != WorkoutKey) backStack.add(key as NavKey)
+                }
+            },
+            backdrop = backdrop,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(NavBarMargin)
+                .fillMaxWidth()
+                .graphicsLayer { translationY = navOffset.floatValue },
+        )
+    }
+}

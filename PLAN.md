@@ -1,0 +1,325 @@
+# Liftbook - Personal Training App Plan
+
+Project name: **Liftbook** - a training notebook. Package: `app.liftbook`.
+
+Guiding principles:
+- **Native and fast**. Every feature must keep cold start, frame timing, and logging latency within the budget in section 6.
+- **Lazy tracking**. The user trains by feel, not by numbers. The app records what was done with the fewest taps possible, never pushes targets, and never nags about skipped sets or exercises.
+
+## 1. Research summary
+
+### Existing apps and what to borrow
+
+| App | Strength | Take | Avoid |
+|---|---|---|---|
+| Strong | Cleanest minimal logger, fast set entry, CSV export | Set-row input UX, rest timer, "previous" column | Paywalled routines |
+| Hevy | Polished logger, warm-up/drop/failure set tags, body heatmap, Strong import | Set type tags, muscle heatmap in stats | Social feed noise |
+| FitNotes | Android-only, free, offline, no account | Offline-first, local data ownership | Dated UI |
+| Jefit | Huge exercise library | Muscle group taxonomy | Clutter, ads |
+
+Takeaways for a personal app:
+- Speed of logging a set is the #1 UX metric. Target: 1 tap to confirm a set that matches last time, 2-3 taps to change weight.
+- Show last week's numbers inline next to each set ("previous"). This is what makes progressive overload visible.
+- No accounts, no cloud. Local DB plus file export. Markdown export doubles as backup.
+
+### Exercise how-to sources
+
+- **MuscleWiki API** (api.musclewiki.com): 1,900+ exercises with videos, API key required, free tier ~500 calls/month, direct API access needs a paid tier. Overkill for a personal app.
+- **Recommended:** store a `howToUrl` per exercise and open it in a Custom Tab. Prefill with a MuscleWiki search URL or a YouTube link. No API key, no licensing issues, editable from Markdown.
+- Optional later: ExerciseDB (open source) for a bundled offline library.
+
+### Platform
+
+- **Health Connect**: write the inferred `ExerciseSessionRecord` with `EXERCISE_TYPE_STRENGTH_TRAINING` (start/end time) so gym time shows up in Google Fit / watch apps. Read `WeightRecord` for body weight trend if a smart scale is used. Sets/reps/loads are not representable there, so the local DB stays the source of truth.
+
+## 2. UX/UI guidelines (Android / Material 3)
+
+- **Lazy by default.** A normal workout should take about one tap per exercise: values are prefilled with what was last lifted, and one tap logs them as-is.
+- **Minimal by default.** Show only what is needed to log the next set. No timers, rest controls, durations or stats on the workout screen. Secondary info lives behind a tap or on the Stats tab.
+- **Infer, don't ask.** Sessions start and stop on their own from logged sets (section 3.3). A single session button exists only for corrections; nothing requires it.
+- **Material 3 Expressive** via Compose Material 3 (`MaterialExpressiveTheme`). Dark, monochrome custom color scheme: neutral greys with near-white as the only accent. No dynamic color.
+- **Visual language** (reference: current Telegram for Android):
+  - Translucent, blurred top bar, floating navigation bar, menus and bottom sheets; content scrolls underneath. Surfaces inside a glass layer are light overlays (white at 6-8%), not solid greys, so the blur reads through. Blur needs API 31+ (`Modifier.blur`/`RenderEffect`), which minSdk 35 covers.
+  - Flat list rows on the background, no dividers, large type. Only an expanded exercise becomes a rounded card.
+  - **App icon** (approved, "D1 Classic"): a straight barbell with two plates a side, `#ececee` on `#161618`, as an adaptive icon with a monochrome layer for themed icons. Geometry on the 108 dp grid, inside the 66 dp safe zone:
+    - bar: rect x 22, y 52, 64 × 4, r 2
+    - big plates next to the center: rects x 37 and 64, y 38, 7 × 32, r 3.5
+    - small plates outside them: rects x 30 and 73, y 43, 5 × 22, r 2.5
+  - **One card radius (24 px)** for every card on every screen.
+  - **Spacing** (compact, Telegram-like): every container (cards, segmented controls, inputs, buttons, chip rows) sits on an 8 px screen gutter and pads its content by 12 px, so all text (headers, section captions, flat rows, card content) starts on one 20 px keyline. Header icon glyphs sit on the same keyline.
+  - **Concentric corner radii** everywhere: inner radius = outer radius - padding (nav bar 56 tall, radius 28 with 4 padding / selected item 24, card 24 / chips 12, menu 24 / items 16). Labels inside a pill keep clear of its curved ends.
+  - **Monochrome chrome**: neutral, untinted greys. Near-white marks state (done sets, selected tab, progress).
+  - **No bright white surfaces**: selected segments and chips use a tonal grey (`#48484d`, white text); primary buttons and switches use a soft light grey (`#c9c9ce`, dark text). Near-white is only for small marks like the done check.
+  - **Muted color only where it carries meaning**: one desaturated hue per muscle group, used for the muscle dot, filter chips, per-muscle volume bars and per-lift trend lines. Fixed order, validated for color-blind separation and contrast on the dark surface:
+    Legs `#5e97d0`, Back `#c39553`, Shoulders `#906eb5`, Arms `#36ada1`, Chest `#ac5859`.
+  - Intensity uses one hue at varying opacity (e.g. the visits calendar shaded by feel, with a low-high legend). Color is never the only cue: names and values are always shown as text.
+  - **One check component**: a 24 px circle, outlined when open and filled near-white when done, inside a 44 px touch target. The same component marks a finished exercise.
+  - **Muscle dot**: an 8 px dot in the muscle-group color starts the line under the exercise name (before the muscle text or tags). No equipment icons: they repeat what the name already says.
+- **Edge-to-edge** (mandatory for targetSdk 35+), **predictive back** enabled.
+- **Touch targets** >= 48dp. Gym use means sweaty thumbs, one hand, phone on a bench: primary actions in the lower half, large value chips that can be swiped or tapped.
+- **Floating navigation bar** (M3 Expressive floating toolbar, hides on scroll down, returns on scroll up) with 3 icon-only destinations (names as content descriptions): *Workout*, *Stats*, *Exercises*. Everything else (edit program, export for AI, import, Markdown export, settings) lives in the header's overflow menu.
+- **Undo over confirm**: destructive actions show a Snackbar with Undo instead of dialogs.
+- **Haptics** on set completion and drag pickup/drop.
+- **Keep screen on** while a session runs (section 3.3).
+- **Gesture conflicts**: a horizontal swipe that starts on a weight/reps value adjusts the value; anywhere else it pages workouts. In edit mode the pager is disabled and a right-to-left swipe on an exercise row removes it (with Undo). No delete buttons.
+- **Localization**: EN and RU string resources. Exercise names are user data, so they stay in whatever language they are written.
+- **Accessibility**: content descriptions on icon buttons, text contrast >= 4.5:1 (no grey darker than `#8e8e93` for text on the near-black background), TalkBack-friendly set rows ("Set 2, 60 kilograms, 8 reps, done") and week dots ("Workout 2 of 3 this week").
+
+## 3. Features
+
+### 3.1 Workout view (home)
+
+Training is a full-body program done 3 times a week, so the home screen pages by **workout**, not by week.
+
+- `HorizontalPager` of workouts, swipe only (no arrow buttons). Opens on today's (or the next planned) workout. Long-press the header or re-tap the *Workout* tab to jump back to today.
+- **Header**: one small, quiet line: date, ISO week and three dots for the week's workouts (`Wed, Dec 9 · week 50 ● ● ○`), plus the overflow menu. The date is tinted when not viewing today.
+- **Exercise list** styled like the original table: one rounded surface, one row per exercise with name, muscle subtitle and `3 × 6-8` target. While in progress the target turns into `2 / 3`; when all sets are done it becomes a check mark.
+- **Log the whole exercise in one tap**: tapping the target logs all its sets with the prefilled values, with an Undo snackbar ("Bench Press logged · Undo").
+- **Expanded row** (tap the name): one caption line with the last session ("Last time 60 × 8, 62.5 × 7, 6") and the `(?)` how-to link, then one line per set: `n | [62.5 kg] × [7] | ✓`.
+- **Prefill** = the last lifted values for that exercise and set. The first time an exercise is done the values are empty and the first tap asks for them. No progression targets.
+- **Editing values**: swipe a value chip left/right to decrement/increment (weight by the exercise's increment, reps by 1) with a haptic tick per step; tap it to type a number directly. Changing a value does not log the set; ✓ does.
+- **Feel**: an optional segmented 1-10 control at the end of the list for the whole workout (tap the selected value again to clear). Unset by default.
+- **First run**: with no history the value chips show `–` and the caption reads "First time · swipe or tap a value to set it". One-tap exercise logging is disabled until values exist.
+- Skipped sets and exercises simply stay empty. No warnings.
+- Past workouts show logged data (editable the same way). Future workouts show the plan prefilled with the last lifted values.
+
+### 3.2 Edit mode
+
+Entered from the overflow menu (*Edit program*); a check icon button in the header (same style and spot as the overflow menu button) exits.
+- Drag handle on each row, long-press to reorder (`sh.calvin.reorderable`).
+- Tap a row to open the edit sheet: sets and rep range steppers, set types (one chip per set, tap cycles warm-up / working / drop / failure), swipe step (1 / 2.5 / 5 / 10 kg), note, Swap, scope (This workout only / All following), Save.
+- **Swap exercise**: a full-screen picker with search; same-muscle exercises first, others below, disliked or Not in my gym exercises hidden, liked ones first (with a count). Scope choice and "Swap to X" at the bottom.
+- Add exercise; remove one by swiping its row right-to-left (Undo snackbar, no trash icon). Add / remove program day (for A/B rotations later).
+- Scope on save: "This workout only" vs "All following workouts". Default: all following.
+
+### 3.3 Sessions
+
+Only gym time is tracked; per-set and rest timing are not. A session works without any input, and one button allows corrections.
+
+- **Session button**: a fourth, neutral item inside the floating navigation bar, after a thin divider. A play icon when idle, an accent-tinted stop icon while a session runs. No fill, no timer.
+- **Auto-start**: the first logged set starts a session if none is running. Its start time is the first set's time. Pressing the button earlier sets an exact start.
+- **Auto-stop**: 45 minutes without a new set, or a date change, ends the session with end time = last set + a typical rest. Pressing the button sets an exact end.
+- **Bulk logging**: if all sets were logged within a few minutes and the button was not used, the duration is recorded as unknown rather than guessed.
+- Keep screen on while a session runs.
+- On end, write an `ExerciseSessionRecord` to Health Connect (optional, permission-gated).
+- A gym geofence (auto start/stop by location) was considered and dropped to avoid location permissions and Play services. It can be added later as an option.
+
+### 3.4 Exercise library
+
+- Built-in seed list of common lifts (name, aliases, primary/secondary muscles, equipment, weight increment, how-to URL).
+- Custom exercises with free-form names (any language). Aliases let an imported name in another language match an existing exercise.
+- Per-exercise history screen: top set per session chart, e1RM chart, PR list.
+- **Rating**: like / dislike thumbs next to the exercise name on its screen (tap the active one again to clear). Not a tag. In lists a small grey thumb follows the name. Liked exercises are suggested first in the swap picker and sent to AI as preferred; disliked behave like Not in my gym.
+- **Tags**, shown as tag labels (never a plain text line):
+  - Info tags: the exercise's muscles (filled, neutral).
+  - Built-in tag with behavior: **Not in my gym**. Tagged (and disliked) exercises are dimmed and sorted last in the library, skipped by the swap picker, and listed as "avoid" in the AI export.
+  - Custom tags: "+ Tag" on the exercise screen creates any label (e.g. "Belt on top set", "Try later"). Toggle a tag by tapping it. Search matches tag text.
+
+### 3.5 Metrics
+
+| Metric | Visualization |
+|---|---|
+| Gym visits | Calendar heatmap, visits per week (consistency comes first on the Stats tab) |
+| Time in gym | Inferred session duration per visit (bar), average per week (line) |
+| Body weight | Line chart with 7-day moving average (manual entry or Health Connect `WeightRecord`) |
+| Strength | Estimated 1RM per lift over time (Epley: `w × (1 + reps/30)`) |
+| Volume | Weekly sets per muscle group (stacked bar) and tonnage |
+| PRs | List of recent personal records (weight, reps at weight, e1RM) |
+| Feel | Workout feel (1-10) over time, alongside volume |
+| Muscle coverage | Front/back body heatmap of weekly sets (later) |
+
+Charts drawn with Compose `Canvas` (no chart library). Time range selector: 4w / 12w / 1y / all.
+
+### 3.6 Markdown import/export
+
+Goal: a plain-text format that a person or an AI can read and rewrite safely, and the app can parse strictly. Markdown is a projection of the DB, never its source of truth.
+
+- **Manual**: export the program, a week, or full history via the Storage Access Framework (`CreateDocument` / `OpenDocument`) and the share sheet; import a file or shared text.
+- **Auto-export (backup)**: optionally pick a folder once (persisted SAF tree permission). The app keeps `program.md` and one file per ISO week (`2026-W50.md`) up to date there.
+
+```markdown
+---
+format: liftbook/1
+type: program
+name: Full Body
+units: kg
+---
+
+## Full Body
+
+1. Barbell Squat | Quads, Glutes | 3 × 6-8 | +2.5 kg
+   - how-to: https://musclewiki.com/...
+   - tags: Belt on top set
+2. Bench Press | Chest | 3 × 6-8 | +2.5 kg
+3. Chest-Supported Row | Back | 3 × 8-12
+```
+
+A week file has one section per workout with set lines:
+
+```markdown
+---
+format: liftbook/1
+type: week
+week: 2026-W50
+---
+
+## Monday, 2026-12-07
+
+1. Barbell Squat | Quads, Glutes | 3 × 6-8
+   - 60 × 8
+   - 62.5 × 7
+   - 62.5 × 6 | failure
+```
+
+Rules:
+- YAML front matter with a format version, so the parser can evolve.
+- One exercise per numbered line, fields separated by `|`, fixed order: name, muscles, sets × reps, optional increment.
+- **Lenient input, canonical output**: accept `x`, `X`, `×`, `*` and `-`, `–` when parsing; export always writes `×` and `-`.
+- **Notes survive**: an unrecognized line under an exercise becomes that exercise's note; a `## Notes` section passes through untouched.
+- Exercises are matched by name or alias (case-insensitive). Unknown names create a custom exercise, and the diff preview flags close matches ("new exercise - did you mean Bench Press?").
+- Import shows a **diff preview** (added / removed / changed exercises and sets) before applying, with undo.
+- Parse errors report the line number and keep the existing data untouched.
+- Markdown is lossy (no IDs or timestamps). Android Auto Backup of the DB is the full-fidelity backup.
+- Round-trip unit tests: `export(import(md)) == md` for canonical input.
+
+### 3.7 AI round-trip
+
+Low friction between the app and any AI chat, while the app stays fully usable without AI. No API keys, no network: everything goes through the share sheet and clipboard.
+
+- **Export for AI** (overflow menu) builds one Markdown report and opens the share sheet (or copies it):
+  - the current program,
+  - the last 8-12 weeks of logs in compact form, with feel scores,
+  - computed summaries: workouts per week, per-lift trend (top set and e1RM), stalled lifts, weekly sets per muscle, skipped exercises,
+  - liked exercises, exercises to avoid (disliked / Not in my gym) and custom tags,
+  - a short embedded instruction telling the AI how to answer: free-form advice, plus optional `liftbook/1` blocks for program changes and focus notes.
+- **Import back**: Liftbook is a share target for text, and *Import* in the menu also reads the clipboard or a file.
+  - Program changes go through the same diff preview and undo as Markdown import.
+  - **Focus notes** are short items tied to an exercise ("Bench Press - stalled for 4 weeks, try 3 × 5"). They show as a small dot on that row and as text in its expanded caption, and expire after a set number of weeks or when dismissed.
+  - Free-form advice outside the blocks is kept as a note on the import and shown once.
+- Reuses the section 3.6 parser and diff. Format: `type: ai-report` for the export, `type: ai-reply` for the import.
+
+## 4. Tech stack
+
+Latest stable versions, checked against Google Maven / Maven Central on 2026-12-09. Stay on stable; bump to a pre-release only when a needed feature ships there.
+
+| Concern | Choice | Version | Why |
+|---|---|---|---|
+| Language | Kotlin | 2.5.0 | Compiled by AGP's built-in Kotlin support (no separate Kotlin Android plugin, no kapt) |
+| Build | Gradle Kotlin DSL + version catalog, AGP | Gradle 9.9.3, AGP 9.5.3 | |
+| Annotation processing | KSP | 2.3.15 | Room only |
+| UI | Jetpack Compose + Material 3 Expressive | BOM 2026.12.00 (UI 1.13.1, Material 3 1.5.0) | `HorizontalFloatingToolbar` for the floating nav; Expressive opt-ins are acceptable |
+| Architecture | Single activity, MVVM + UDF (ViewModel + `StateFlow`) | Lifecycle 2.11.1, Activity Compose 1.13.0 | Google's recommended app architecture |
+| DB | Room 3 + bundled SQLite driver | Room 3.0.3, `sqlite-bundled` 2.7.1 | Kotlin-first rewrite, coroutines throughout, KSP only |
+| Settings | DataStore (Preferences) | 1.3.0 | Units, auto-export folder |
+| DI | Manual (one `AppContainer`) | - | A handful of ViewModels and one DB; no annotation processing or startup cost |
+| Navigation | Navigation 3 + `lifecycle-viewmodel-navigation3` | 1.2.2 / 2.11.1 | Compose-first, built-in predictive back; keys via kotlinx-serialization 1.13.0 |
+| Async | Coroutines + Flow | 1.11.0 | |
+| Workout paging | `HorizontalPager` | (Compose) | Built-in |
+| Reorder | `sh.calvin.reorderable` | 3.1.0 | Best Compose drag-to-reorder for LazyColumn |
+| Charts | Custom Compose `Canvas` | - | Sparklines, bars, calendar grid and one line chart; no dependency, full control over frame cost |
+| How-to links | Custom Tabs (`androidx.browser`) | 1.10.0 | No API key |
+| Health | Health Connect client (optional) | 1.1.0 | Gym time + body weight |
+| Perf tooling | Macrobenchmark, Baseline Profile plugin, JankStats, profileinstaller | 1.5.0, 1.5.0, 1.0.0, 1.4.1 | Section 6 budget |
+| Min SDK | 35 | Target/compile 37 | Personal phone only (Samsung S24, Android 17) |
+
+Considered and rejected: Flutter / React Native / Compose Multiplatform (Android-only app, plain Compose is the native path), SQLDelight (no gain over Room 3), Hilt / Metro (overkill for this size), Vico (heavier than the charts need).
+
+## 5. Data model
+
+```
+Exercise(id, name, aliases, primaryMuscles, secondaryMuscles, equipment, incrementGrams, howToUrl, isCustom, rating)
+    -- rating = -1 dislike, 0 none, 1 like
+Tag(id, name, kind)
+    -- kind = UNAVAILABLE (built-in, one row) or CUSTOM
+ExerciseTag(exerciseId, tagId)
+    -- incrementGrams is the swipe step for weight
+    -- muscles are a fixed MuscleGroup enum, not free text
+
+Program(id, name, isActive)
+ProgramDay(id, programId, order, name)
+ProgramExercise(id, dayId, exerciseId, order, repMin, repMax, setTypes, note)
+    -- the template; setTypes is the ordered list of set types, its size is the set count
+
+Workout(id, date, dayId, order, feel?)
+    -- one planned or done workout; created (copy-on-write) from the template when first shown or edited
+WorkoutExercise(id, workoutId, exerciseId, order, repMin, repMax, setTypes, note)
+    -- that workout's own copy of the plan
+
+SetLog(id, workoutExerciseId, exerciseId, order, weightGrams, reps, type, rpe?, completedAt)
+
+Session(id, workoutId, startedAt, endedAt?, startSource, endSource, healthConnectId?)
+    -- sources: BUTTON or AUTO (section 3.3); endedAt null while running
+
+FocusNote(id, exerciseId?, text, createdAt, expiresAt, dismissed)
+    -- from AI imports (section 3.7)
+
+BodyWeight(id, date, grams, source)
+```
+
+- **Copy-on-write workouts** replace per-week overrides and `effectiveFromWeek` versioning. "This workout only" edits that workout's rows. "All following workouts" edits the template and regenerates future workouts that have nothing logged. Past workouts are frozen by construction.
+- **Weights are integer grams**; kg/lb is display-only. No floating point in storage or math.
+- **Weeks** are derived from `Workout.date` (ISO week of the date), never stored as an integer key.
+- **Previous / prefill** = the most recent logged sets of the same exercise, regardless of week or day.
+
+No progression engine: the app records, it does not prescribe. Progression advice comes from the optional AI round-trip (section 3.7).
+
+## 6. Performance budget
+
+Measured on release builds only (R8 full mode, Baseline Profile installed), on the target device: Samsung Galaxy S24 (Exynos 2400, 120 Hz).
+
+| Metric | Target |
+|---|---|
+| Cold start to full display (today's workout data on screen, `reportFullyDrawn`) | < 400 ms |
+| Warm start | < 150 ms |
+| Pager swipe, row expand, value swipe, drag reorder | Missed vsyncs < 1% of presented frames, P95 frame CPU time < 8.3 ms (one 120 Hz frame) |
+| Set confirm tap to UI update | < 16 ms |
+| Stats screen open (full history) | < 100 ms |
+
+Practices:
+- **Baseline Profiles** generated for startup, workout view, row expand, pager swipe, and edit-mode drag.
+- **Compose discipline**: immutable UI state, stable `key`s in lazy layouts and pager, fast-changing values (drag offset) read in lambdas or `graphicsLayer`, `derivedStateOf` for computed values.
+- **No main-thread I/O**: Room 3 via Flow and suspend functions, DB opened off the main thread, Health Connect initialized lazily after the first frame.
+- **Indexes** on `SetLog(exerciseId, completedAt)`, `Workout(date)` and foreign keys.
+- **No precomputed aggregates** until a benchmark shows a need. Years of personal logs are tens of thousands of rows, which indexed SQLite queries in milliseconds.
+- **No heavy SDKs**: no analytics, ads, or crash SDKs. Minimal dependency list.
+- **Tooling**: Macrobenchmark module (startup + frame timing) and JankStats from milestone 1. Benchmarks run on the physical device at the end of every milestone; a regression blocks the milestone. Smoothness is judged from SurfaceFlinger present timestamps (`scripts/present_jank.sh`), because Macrobenchmark's P99 frame overrun also counts buffer-stuffed frames that present on time.
+
+## 7. Milestones
+
+1. **Skeleton** - project setup, theme (dark, monochrome), floating nav bar, Room 3 schema, seed exercises, seed the program from the screenshot. Macrobenchmark module, Baseline Profile generator, JankStats, R8 full mode.
+2. **Workout view** - pager by workout, rows with expand, one-tap exercise logging, swipe/tap value editing, last-session caption, feel slider, `(?)` Custom Tab.
+3. **Edit mode** - reorder, edit sets/reps/types/increment, swap, add/delete, apply-scope choice.
+4. **Sessions** - session button, auto-start/stop, bulk-logging detection, keep-screen-on.
+5. **Markdown + AI round-trip** - exporter, parser, diff preview, auto-export folder, round-trip tests, export for AI, share-target import, focus notes.
+6. **Metrics** - visits heatmap, durations, e1RM, volume, body weight entry.
+7. **Health Connect** - write sessions, read body weight.
+8. **Polish** - haptics, EN/RU strings, home screen widget (Glance) with today's workout.
+
+Every milestone ends with a benchmark run against the performance budget.
+
+MVP = milestones 1-3 plus Markdown export. That already replaces the table in the screenshot.
+
+### Seed program (from the screenshot)
+
+One day, "Full Body", 22 working sets:
+
+| # | Exercise | Muscles | Sets × reps | Swipe step |
+|---|---|---|---|---|
+| 1 | Barbell Squat | Quads, glutes | 3 × 6-8 | 2.5 kg |
+| 2 | Bench Press | Chest | 3 × 6-8 | 2.5 kg |
+| 3 | Chest-Supported Row | Back | 3 × 8-12 | 2.5 kg |
+| 4 | Machine Leg Curl | Hamstrings | 3 × 10-15 | 5 kg |
+| 5 | Dumbbell Lateral Raise | Side delts | 3 × 12-20 | 1 kg |
+| 6 | EZ-Bar Curl | Biceps | 2 × 8-12 | 2.5 kg |
+| 7 | Cable Triceps Pushdown | Triceps | 2 × 10-15 | 2.5 kg |
+| 8 | Standing Calf Raise | Calves | 3 × 12-20 | 5 kg |
+
+## 8. Risks
+
+- **Template vs history drift**: editing the program must not rewrite past workouts. Solved by copy-on-write `Workout` rows and storing logs with `exerciseId`.
+- **Wrong auto sessions**: a forgotten set logged hours later could stretch a session. Mitigated by the 45-minute inactivity split and bulk-logging detection; the button gives exact times when used.
+- **Auto-stop timing**: ending a session 45 minutes after the last set must not need a running process. Use a WorkManager job scheduled on each logged set (or compute the end lazily on next app open).
+- **Gesture conflicts** between pager, drag, and expandable rows. Solved by disabling pager swipe in edit mode and keeping drag on handles / long-press only.
+- **Accidental value changes** from swiping a chip while scrolling. Mitigated by requiring a clear horizontal start and touch slop before the chip claims the gesture, and by the fact that changing a value does not log it.
+- **Markdown ambiguity**: AI output can be sloppy. Strict structure, lenient tokens, clear line-numbered errors, diff preview before applying.
+- **Data loss** with no cloud: optional auto-export folder plus Android Auto Backup for the DB.
