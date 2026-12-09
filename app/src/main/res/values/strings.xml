@@ -106,4 +106,63 @@
     <string name="preview_nothing">Nothing to change.</string>
     <string name="focus_dismiss">Dismiss</string>
     <string name="focus_dismissed">Focus note dismissed</string>
+    <string name="body_weight_saved">Body weight saved</string>
+    <string name="range_4w">4w</string>
+    <string name="range_12w">12w</string>
+    <string name="range_1y">1y</string>
+    <string name="range_all">All</string>
+    <string name="date_short" translatable="false">MMM d</string>
+    <string name="week_of">Week of %1$s</string>
+    <string name="this_week">This week</string>
+    <string name="per_week">%1$s / week</string>
+    <plurals name="workouts">
+        <item quantity="one">%d workout</item>
+        <item quantity="other">%d workouts</item>
+    </plurals>
+    <plurals name="weeks_in_a_row">
+        <item quantity="one">%d week in a row</item>
+        <item quantity="other">%d weeks in a row</item>
+    </plurals>
+    <plurals name="sets">
+        <item quantity="one">%d working set</item>
+        <item quantity="other">%d working sets</item>
+    </plurals>
+    <string name="consistency">Consistency</string>
+    <string name="rest_day">Rest</string>
+    <string name="feel_low_high">Feel</string>
+    <string name="minutes">%d min</string>
+    <string name="time_in_gym">Time in gym</string>
+    <string name="time_average">Average per visit</string>
+    <string name="time_empty">Shows up once sets are logged during workouts.</string>
+    <string name="strength">Strength</string>
+    <string name="strength_caption">Estimated 1RM in this period</string>
+    <string name="no_change">No change</string>
+    <string name="group_legs">Legs</string>
+    <string name="group_back">Back</string>
+    <string name="group_shoulders">Shoulders</string>
+    <string name="group_arms">Arms</string>
+    <string name="group_chest">Chest</string>
+    <string name="group_core">Core</string>
+    <string name="volume">Volume</string>
+    <string name="tonnage">%1$s t lifted</string>
+    <string name="feel_average">Average this period</string>
+    <string name="records">Records</string>
+    <string name="record_heaviest">Heaviest</string>
+    <string name="record_e1rm">Best estimated 1RM</string>
+    <string name="record_most_reps">Most reps</string>
+    <string name="body_weight">Body weight</string>
+    <string name="body_weight_empty">No entries yet</string>
+    <string name="body_weight_average">7-day average %1$s kg</string>
+    <string name="kg_unit">kg</string>
+    <string name="not_logged_yet">Not logged yet.</string>
+    <string name="history">History</string>
+    <string name="back">Back</string>
+    <string name="like">Like</string>
+    <string name="dislike">Dislike</string>
+    <string name="how_to_short">How-to</string>
+    <string name="tag_not_in_gym">Not in my gym</string>
+    <string name="new_tag">+ Tag</string>
+    <string name="top_set">Top set</string>
+    <string name="e1rm">Estimated 1RM</string>
+    <string name="feel_value">Feel %d</string>
 </resources>

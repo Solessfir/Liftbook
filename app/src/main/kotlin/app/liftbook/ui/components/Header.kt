@@ -1,5 +1,20 @@
 package app.liftbook.ui.components
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,6 +45,7 @@ import app.liftbook.ui.theme.LiftbookColors
 fun GlassHeader(
     backdrop: Backdrop,
     modifier: Modifier = Modifier,
+    startPadding: Dp = Dimens.Keyline,
     endPadding: Dp = Dimens.Keyline,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -39,7 +55,7 @@ fun GlassHeader(
             .glass(backdrop, RectangleShape, LiftbookColors.GlassHeader, blur = 24.dp)
             .windowInsetsPadding(WindowInsets.statusBars)
             .height(Dimens.HeaderHeight)
-            .padding(start = Dimens.Keyline, end = endPadding),
+            .padding(start = startPadding, end = endPadding),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
@@ -57,4 +73,38 @@ fun screenContentPadding(top: Dp = 4.dp): PaddingValues {
         top = status.calculateTopPadding() + Dimens.HeaderHeight + top,
         bottom = nav.calculateBottomPadding() + NavBarMargin + NavBarHeight + 16.dp,
     )
+}
+
+/** 48 dp round icon button for the glass header. */
+@Composable
+fun HeaderIconButton(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** Snackbar above the floating nav bar, styled like every other snackbar in the app. */
+@Composable
+fun LiftbookSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+    SnackbarHost(
+        hostState = state,
+        modifier = modifier
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(bottom = NavBarMargin + NavBarHeight + 8.dp, start = Dimens.Gutter, end = Dimens.Gutter),
+    ) { data ->
+        Snackbar(
+            snackbarData = data,
+            shape = RoundedCornerShape(16.dp),
+            containerColor = LiftbookColors.Surface3,
+            contentColor = LiftbookColors.Text,
+            actionColor = LiftbookColors.Primary,
+        )
+    }
 }

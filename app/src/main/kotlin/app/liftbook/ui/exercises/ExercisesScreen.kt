@@ -1,5 +1,26 @@
 package app.liftbook.ui.exercises
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import app.liftbook.data.model.MuscleGroup
+import app.liftbook.ui.components.LiftbookIcons
+import app.liftbook.ui.groupName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,11 +60,15 @@ import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
 
 @Composable
-fun ExercisesScreen() {
+fun ExercisesScreen(onExercise: (Long) -> Unit) {
     val app = LocalContext.current.applicationContext as LiftbookApp
     val vm = viewModel { ExercisesViewModel(app.container.programRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
     val backdrop = LocalBackdrop.current
+    val query = rememberTextFieldState()
+    var group by rememberSaveable { mutableStateOf<MuscleGroup?>(null) }
+    val q = query.text.toString().trim()
+    fun List<LibraryItem>.visible() = filter { (group == null || it.group == group) && (q.isEmpty() || it.name.contains(q, ignoreCase = true)) }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -54,8 +79,10 @@ fun ExercisesScreen() {
                 .testTag("exercise_list"),
             contentPadding = screenContentPadding(),
         ) {
-            section(R.string.exercises_in_program, state.inProgram)
-            section(R.string.exercises_library, state.library)
+            item(key = "search", contentType = 2) { SearchField(query) }
+            item(key = "groups", contentType = 3) { GroupChips(group) { group = if (group == it) null else it } }
+            section(R.string.exercises_in_program, state.inProgram.visible(), onExercise)
+            section(R.string.exercises_library, state.library.visible(), onExercise)
         }
         GlassHeader(backdrop) {
             Text(
@@ -67,7 +94,7 @@ fun ExercisesScreen() {
     }
 }
 
-private fun LazyListScope.section(title: Int, items: List<LibraryItem>) {
+private fun LazyListScope.section(title: Int, items: List<LibraryItem>, onExercise: (Long) -> Unit) {
     if (items.isEmpty()) return
     item(key = "h$title", contentType = 1) {
         Text(
@@ -77,15 +104,17 @@ private fun LazyListScope.section(title: Int, items: List<LibraryItem>) {
             modifier = Modifier.padding(start = Dimens.Inset, end = Dimens.Inset, top = 12.dp, bottom = 4.dp),
         )
     }
-    items(items, key = { it.id }, contentType = { 0 }) { LibraryRowItem(it) }
+    items(items, key = { it.id }, contentType = { 0 }) { LibraryRowItem(it) { onExercise(it.id) } }
 }
 
 @Composable
-private fun LibraryRowItem(item: LibraryItem) {
+private fun LibraryRowItem(item: LibraryItem, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
             .then(if (item.rating < 0) Modifier.alpha(0.5f) else Modifier)
             .padding(horizontal = Dimens.Inset, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -96,6 +125,62 @@ private fun LibraryRowItem(item: LibraryItem) {
                 MuscleDot(item.group)
                 Spacer(Modifier.width(6.dp))
                 Text(item.muscles, style = MaterialTheme.typography.bodyMedium, color = LiftbookColors.TextSecondary, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchField(state: TextFieldState) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(LiftbookColors.Surface1)
+            .padding(horizontal = Dimens.Inset),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(LiftbookIcons.Search, contentDescription = null, tint = LiftbookColors.TextTertiary, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (state.text.isEmpty()) {
+                Text(stringResource(R.string.search), style = MaterialTheme.typography.bodyLarge, color = LiftbookColors.TextTertiary)
+            }
+            BasicTextField(
+                state = state,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = LiftbookColors.Text),
+                cursorBrush = SolidColor(LiftbookColors.Text),
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth().testTag("exercise_search"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupChips(selected: MuscleGroup?, onSelect: (MuscleGroup) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (g in MuscleGroup.entries) {
+            val active = g == selected
+            Row(
+                Modifier
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (active) LiftbookColors.Tonal else LiftbookColors.Surface1)
+                    .clickable(role = Role.RadioButton) { onSelect(g) }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MuscleDot(g)
+                Spacer(Modifier.width(6.dp))
+                Text(groupName(g), style = MaterialTheme.typography.labelLarge, color = if (active) LiftbookColors.Text else LiftbookColors.TextSecondary)
             }
         }
     }

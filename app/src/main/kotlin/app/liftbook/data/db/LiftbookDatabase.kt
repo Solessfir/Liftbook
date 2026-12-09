@@ -31,4 +31,5 @@ abstract class LiftbookDatabase : RoomDatabase() {
     abstract fun workoutDao(): WorkoutDao
     abstract fun sessionDao(): SessionDao
     abstract fun transferDao(): TransferDao
+    abstract fun statsDao(): StatsDao
 }

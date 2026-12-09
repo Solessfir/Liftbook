@@ -138,6 +138,12 @@ Only gym time is tracked; per-set and rest timing are not. A session works witho
 
 Charts drawn with Compose `Canvas` (no chart library). Time range selector: 4w / 12w / 1y / all.
 
+- Tap or drag across a chart to read one week; tap the same week again to clear.
+- Workouts per week averages over the weeks since the first workout in the range, so a new user isn't penalised for the empty weeks before it.
+- Volume and records count working, drop and failure sets, never warm-ups. A record is a set that beats every earlier set of that exercise (heavier weight first, then higher e1RM); an exercise's first session only sets the baseline.
+- Body weight: one manual entry per day (a second entry the same day replaces it, with undo), drawn with its 7-day average.
+- Lifts, records and the exercise list open the exercise screen: rating, tags, top set / e1RM chart, records and history.
+
 ### 3.6 Markdown import/export
 
 Goal: a plain-text format that a person or an AI can read and rewrite safely, and the app can parse strictly. Markdown is a projection of the DB, never its source of truth.

@@ -79,6 +79,7 @@ import app.liftbook.ui.components.LiftbookIcons
 import app.liftbook.R
 import app.liftbook.data.WorkoutPage
 import app.liftbook.ui.components.GlassHeader
+import app.liftbook.ui.components.HeaderIconButton
 import app.liftbook.ui.components.LocalBackdrop
 import app.liftbook.ui.components.MuscleDot
 import app.liftbook.ui.components.backdropSource
@@ -460,16 +461,3 @@ internal fun ExpandBody(visible: Boolean, content: @Composable () -> Unit) {
 
 internal fun Modifier.headerHeight() = heightIn(min = 68.dp)
 
-@Composable
-private fun HeaderIconButton(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
-    }
-}

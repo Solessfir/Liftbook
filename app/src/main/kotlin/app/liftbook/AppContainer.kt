@@ -6,6 +6,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.liftbook.data.ProgramRepository
 import app.liftbook.data.BackupWriter
 import app.liftbook.data.SessionRepository
+import app.liftbook.data.StatsRepository
 import app.liftbook.data.SettingsStore
 import app.liftbook.data.TransferRepository
 import app.liftbook.data.WorkoutRepository
@@ -35,6 +36,8 @@ class AppContainer(context: Context) {
     val sessionRepository by lazy { SessionRepository(database) }
 
     val workoutRepository by lazy { WorkoutRepository(database, seeder, sessionRepository) }
+
+    val statsRepository by lazy { StatsRepository(database, seeder) }
 
     val transferRepository by lazy { TransferRepository(database, seeder) }
 

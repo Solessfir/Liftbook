@@ -39,6 +39,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.liftbook.ui.components.LocalBackdrop
 import app.liftbook.ui.components.rememberBackdrop
+import app.liftbook.ui.exercises.ExerciseDetailScreen
 import app.liftbook.ui.exercises.ExercisesScreen
 import app.liftbook.ui.stats.StatsScreen
 import app.liftbook.ui.workout.WorkoutScreen
@@ -90,12 +91,15 @@ fun LiftbookRoot() {
             ),
             entryProvider = entryProvider {
                 entry<WorkoutKey> { WorkoutScreen(todayRequests.intValue, { navHidden.value = it }, transfer::onMenu) }
-                entry<StatsKey> { StatsScreen() }
-                entry<ExercisesKey> { ExercisesScreen() }
+                entry<StatsKey> { StatsScreen({ backStack.add(ExerciseKey(it)) }, { navHidden.value = it }) }
+                entry<ExercisesKey> { ExercisesScreen { backStack.add(ExerciseKey(it)) } }
+                entry<ExerciseKey> { ExerciseDetailScreen(it.id) { backStack.removeLastOrNull() } }
             },
         )
 
-        val top = backStack.lastOrNull() ?: WorkoutKey
+        // A detail screen keeps its tab selected.
+        val top = backStack.lastOrNull { it is WorkoutKey || it is StatsKey || it is ExercisesKey } ?: WorkoutKey
+        val last = backStack.lastOrNull() ?: WorkoutKey
         FloatingNavBar(
             selected = top,
             sessionRunning = sessionRunning,
@@ -103,7 +107,7 @@ fun LiftbookRoot() {
             onSelect = { key ->
                 navOffset.floatValue = 0f
                 if (key == top && key == WorkoutKey) todayRequests.intValue++
-                if (key != top) {
+                if (key != last) {
                     // Workout is the root; other tabs sit one level above it so back returns there.
                     while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                     if (key != WorkoutKey) backStack.add(key as NavKey)
