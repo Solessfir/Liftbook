@@ -8,6 +8,13 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.liftbook.LiftbookApp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +53,14 @@ fun LiftbookRoot() {
     val navOffset = remember { mutableFloatStateOf(0f) }
     val todayRequests = remember { mutableIntStateOf(0) }
     val navHidden = remember { mutableStateOf(false) }
+    val app = LocalContext.current.applicationContext as LiftbookApp
+    val session = viewModel { SessionViewModel(app.container.sessionRepository, app.container.workoutRepository) }
+    val sessionRunning by session.running.collectAsStateWithLifecycle()
+    val view = LocalView.current
+    DisposableEffect(sessionRunning) {
+        view.keepScreenOn = sessionRunning
+        onDispose { view.keepScreenOn = false }
+    }
     val hideOnScroll = remember(hideRange) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -81,6 +96,8 @@ fun LiftbookRoot() {
         val top = backStack.lastOrNull() ?: WorkoutKey
         FloatingNavBar(
             selected = top,
+            sessionRunning = sessionRunning,
+            onSession = session::toggle,
             onSelect = { key ->
                 navOffset.floatValue = 0f
                 if (key == top && key == WorkoutKey) todayRequests.intValue++

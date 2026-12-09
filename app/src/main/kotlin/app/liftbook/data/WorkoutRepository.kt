@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -64,6 +65,7 @@ data class PageData(
 class WorkoutRepository(
     private val db: LiftbookDatabase,
     private val seeder: Seeder,
+    private val sessions: SessionRepository,
 ) {
     private val dao get() = db.workoutDao()
     private val materializing = Mutex()
@@ -154,9 +156,25 @@ class WorkoutRepository(
         return workoutId to ids
     }
 
-    suspend fun logSets(sets: List<SetLogEntity>): List<Long> = dao.insertSets(sets)
+    suspend fun logSets(sets: List<SetLogEntity>): List<Long> {
+        val ids = dao.insertSets(sets)
+        sets.firstOrNull()?.let { sessions.onLogged(it.workoutExerciseId, it.completedAt) }
+        return ids
+    }
 
-    suspend fun deleteSets(ids: List<Long>) = dao.deleteSets(ids)
+    suspend fun deleteSets(ids: List<Long>) {
+        dao.deleteSets(ids)
+        // An auto-started session whose only sets were just undone never happened.
+        sessions.closeStale(java.time.Instant.now())
+    }
+
+    /** Today's stored workout, creating it from the template when needed. */
+    suspend fun todayWorkoutId(today: LocalDate): Long {
+        val count = dao.countOn(today)
+        if (count > 0) dao.workoutAt(today, count - 1)?.let { return it }
+        val planned = WorkoutPage.Planned(today, 0)
+        return materialize(planned, page(planned).first().exercises).first
+    }
 
     suspend fun updateSet(id: Long, weightGrams: Int, reps: Int) = dao.updateSet(id, weightGrams, reps)
 

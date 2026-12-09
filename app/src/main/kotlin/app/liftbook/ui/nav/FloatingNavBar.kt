@@ -1,6 +1,7 @@
 package app.liftbook.ui.nav
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -49,6 +50,8 @@ val NavBarMargin = 12.dp
 fun FloatingNavBar(
     selected: Any,
     onSelect: (Any) -> Unit,
+    sessionRunning: Boolean,
+    onSession: () -> Unit,
     backdrop: Backdrop,
     modifier: Modifier = Modifier,
 ) {
@@ -69,6 +72,28 @@ fun FloatingNavBar(
                 selected = isSelected,
                 onClick = { onSelect(d.key) },
                 modifier = Modifier.weight(1f).testTag(d.tag),
+            )
+        }
+        Box(
+            Modifier
+                .padding(horizontal = 4.dp)
+                .size(width = 1.dp, height = 24.dp)
+                .background(LiftbookColors.OutlineVariant)
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(ItemShape)
+                .clickable(role = Role.Button, onClick = onSession)
+                .testTag("session_button"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (sessionRunning) LiftbookIcons.Stop else LiftbookIcons.Start,
+                contentDescription = stringResource(if (sessionRunning) R.string.session_stop else R.string.session_start),
+                tint = if (sessionRunning) LiftbookColors.Mark else LiftbookColors.TextSecondary,
+                modifier = Modifier.size(22.dp),
             )
         }
     }

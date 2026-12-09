@@ -106,6 +106,8 @@ Only gym time is tracked; per-set and rest timing are not. A session works witho
 - **Auto-stop**: 45 minutes without a new set, or a date change, ends the session with end time = last set + a typical rest. Pressing the button sets an exact end.
 - **Bulk logging**: if all sets were logged within a few minutes and the button was not used, the duration is recorded as unknown rather than guessed.
 - Keep screen on while a session runs.
+- Only today's workout starts a session; editing history never does. Undoing every set of an auto-started session removes it; a button-started session with no sets is dropped after 3 hours. Sets logged before a button start don't count toward it.
+- Auto-stop is checked whenever the app is open (on start and once a minute), so it needs no background work.
 - On end, write an `ExerciseSessionRecord` to Health Connect (optional, permission-gated).
 - A gym geofence (auto start/stop by location) was considered and dropped to avoid location permissions and Play services. It can be added later as an option.
 

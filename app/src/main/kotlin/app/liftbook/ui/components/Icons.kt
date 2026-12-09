@@ -15,6 +15,7 @@ object LiftbookIcons {
     val Exercises = stroke("Exercises", "M5 6h14M5 12h14M5 18h9")
     val Check = stroke("Check", "M5 12.5l4.5 4.5L19 7.5")
     val Start = fill("Start", "M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.6A1 1 0 0 0 8 5.5z")
+    val Stop = fill("Stop", "M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z")
     val More = fill(
         "More",
         "M12 3.2a1.8 1.8 0 1 1 0 3.6a1.8 1.8 0 1 1 0-3.6z" +
