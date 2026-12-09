@@ -30,4 +30,5 @@ abstract class LiftbookDatabase : RoomDatabase() {
     abstract fun tagDao(): TagDao
     abstract fun workoutDao(): WorkoutDao
     abstract fun sessionDao(): SessionDao
+    abstract fun transferDao(): TransferDao
 }

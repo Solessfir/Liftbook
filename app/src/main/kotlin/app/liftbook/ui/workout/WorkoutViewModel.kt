@@ -1,5 +1,9 @@
 package app.liftbook.ui.workout
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
+import app.liftbook.data.db.FocusRow
+import app.liftbook.data.TransferRepository
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -68,6 +72,8 @@ data class ExerciseUi(
     val howToUrl: String,
     /** Every open set has values, so one tap can log them all. */
     val canLogAll: Boolean,
+    /** Advice imported from an AI reply, shown on today's and later pages. */
+    val focus: FocusRow? = null,
 ) {
     val setCount: Int get() = sets.size
 }
@@ -89,7 +95,7 @@ data class WorkoutUiState(
 
 /** A change that can be taken back from the snackbar. */
 class UndoEvent(val kind: Kind, val exerciseName: String, internal val undo: suspend () -> Unit) {
-    enum class Kind { Logged, SetRemoved, Removed, Swapped }
+    enum class Kind { Logged, SetRemoved, Removed, Swapped, FocusDismissed }
 }
 
 /** Values typed or swiped on a set that isn't logged yet. */
@@ -97,7 +103,10 @@ private data class Draft(val weightGrams: Int?, val reps: Int?)
 
 private data class DraftKey(val date: LocalDate, val workoutPosition: Int, val exercisePosition: Int, val set: Int)
 
-class WorkoutViewModel(private val repository: WorkoutRepository) : ViewModel() {
+class WorkoutViewModel(
+    private val repository: WorkoutRepository,
+    private val transfer: TransferRepository,
+) : ViewModel() {
     private val drafts = MutableStateFlow<Map<DraftKey, Draft>>(emptyMap())
     private val pageFlows = HashMap<String, StateFlow<PageUi?>>()
     private val latest = HashMap<String, PageData>()
@@ -111,10 +120,15 @@ class WorkoutViewModel(private val repository: WorkoutRepository) : ViewModel() 
             WorkoutUiState(loaded = true, today = LocalDate.now(), pages = pages, doneDates = done)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
 
+    private val focus = transfer.activeFocus(Instant.now())
+        .map { rows -> rows.associateBy { it.exerciseId } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
     fun page(page: WorkoutPage): StateFlow<PageUi?> = pageFlows.getOrPut(page.cacheKey) {
-        combine(repository.page(page), drafts) { data, drafts ->
+        val showFocus = !page.date.isBefore(LocalDate.now())
+        combine(repository.page(page), drafts, if (showFocus) focus else flowOf(emptyMap())) { data, drafts, focus ->
             latest[page.cacheKey] = data
-            data.toUi(drafts)
+            data.toUi(drafts, focus)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     }
 
@@ -228,6 +242,13 @@ class WorkoutViewModel(private val repository: WorkoutRepository) : ViewModel() 
         }
     }
 
+    fun dismissFocus(note: FocusRow, name: String) {
+        write {
+            transfer.dismissFocus(note.id)
+            undoEvents.send(UndoEvent(UndoEvent.Kind.FocusDismissed, name) { transfer.restoreFocus(note.id) })
+        }
+    }
+
     fun undo(event: UndoEvent) {
         write { event.undo() }
     }
@@ -269,7 +290,7 @@ class WorkoutViewModel(private val repository: WorkoutRepository) : ViewModel() 
             (if (moves) k.copy(set = k.set + delta) else k) to v
         }
 
-    private fun PageData.toUi(drafts: Map<DraftKey, Draft>): PageUi {
+    private fun PageData.toUi(drafts: Map<DraftKey, Draft>, focus: Map<Long, FocusRow>): PageUi {
         val logsByExercise = logs.groupBy { it.workoutExerciseId }
         val previousByExercise = previous.groupBy { it.exerciseId }
         return PageUi(
@@ -317,6 +338,7 @@ class WorkoutViewModel(private val repository: WorkoutRepository) : ViewModel() 
                     repMax = ex.repMax,
                     howToUrl = ex.howToUrl ?: videoSearch(ex.name),
                     canLogAll = open.isNotEmpty() && open.all { it.weightGrams != null && it.reps != null },
+                    focus = focus[ex.exerciseId],
                 )
             },
         )

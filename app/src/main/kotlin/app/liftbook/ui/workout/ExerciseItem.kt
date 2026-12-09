@@ -3,7 +3,9 @@ package app.liftbook.ui.workout
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,8 +88,10 @@ internal fun ExerciseItem(
     onCheck: (SetUi) -> Unit,
     onAdd: (SetUi) -> Unit,
     onRemove: (SetUi) -> Unit,
+    onDismissFocus: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     Column(
         Modifier
             .fillMaxWidth()
@@ -102,25 +106,47 @@ internal fun ExerciseItem(
                 .fillMaxWidth()
                 .headerHeight()
                 .clip(ExpandedCardShape)
-                .clickable(onClick = onToggle)
+                // Long-press opens the how-to page: a hint is rarely needed, so it gets no button.
+                .combinedClickable(
+                    onClick = onToggle,
+                    onLongClickLabel = stringResource(R.string.how_to, exercise.name),
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        CustomTabsIntent.Builder()
+                            .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
+                            .build()
+                            .launchUrl(context, exercise.howToUrl.toUri())
+                    },
+                )
                 .padding(start = Dimens.Inset, end = Dimens.Inset - 10.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = exercise.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = exercise.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (exercise.focus != null) {
+                        Box(
+                            Modifier
+                                .padding(start = 8.dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(LiftbookColors.Mark)
+                        )
+                    }
+                }
                 MuscleLine(exercise)
             }
             Target(exercise, onLogAll)
         }
         ExpandBody(expanded) {
             Column(Modifier.padding(start = Dimens.Inset, end = Dimens.Inset, bottom = Dimens.Inset)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                Column {
                         val caption = when {
                             exercise.lastTime != null -> stringResource(R.string.last_time, exercise.lastTime)
                             exercise.sets.any { it.weightGrams == null || it.reps == null } -> stringResource(R.string.first_time)
@@ -129,13 +155,7 @@ internal fun ExerciseItem(
                         caption?.let { Caption(it) }
                         exercise.plates?.let { Caption(stringResource(R.string.plates_per_side, it), tertiary = true) }
                         exercise.note?.let { Caption(it, tertiary = true) }
-                    }
-                    HowToButton(exercise.name) {
-                        CustomTabsIntent.Builder()
-                            .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
-                            .build()
-                            .launchUrl(context, exercise.howToUrl.toUri())
-                    }
+                        exercise.focus?.let { FocusCaption(it.text, onDismissFocus) }
                 }
                 for (set in exercise.sets) {
                     androidx.compose.runtime.key(set.index) {
@@ -154,6 +174,27 @@ internal fun ExerciseItem(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FocusCaption(text: String, onDismiss: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = LiftbookColors.Text,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = stringResource(R.string.focus_dismiss),
+            style = MaterialTheme.typography.labelLarge,
+            color = LiftbookColors.TextSecondary,
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClick = onDismiss)
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+        )
     }
 }
 
@@ -316,8 +357,10 @@ private fun SetRow(
                 modifier = Modifier.widthIn(min = 56.dp).testTag("reps_chip"),
             )
             Spacer(Modifier.weight(1f))
+            // Shifted by its own inset so the mark's edge sits on the keyline, like the exercise check above.
             Box(
                 Modifier
+                    .offset(x = 10.dp)
                     .size(44.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Checkbox) {

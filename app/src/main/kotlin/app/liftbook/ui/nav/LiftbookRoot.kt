@@ -42,6 +42,7 @@ import app.liftbook.ui.components.rememberBackdrop
 import app.liftbook.ui.exercises.ExercisesScreen
 import app.liftbook.ui.stats.StatsScreen
 import app.liftbook.ui.workout.WorkoutScreen
+import app.liftbook.ui.transfer.rememberTransferHost
 
 @Composable
 fun LiftbookRoot() {
@@ -56,6 +57,7 @@ fun LiftbookRoot() {
     val app = LocalContext.current.applicationContext as LiftbookApp
     val session = viewModel { SessionViewModel(app.container.sessionRepository, app.container.workoutRepository) }
     val sessionRunning by session.running.collectAsStateWithLifecycle()
+    val (transfer, transferHost) = rememberTransferHost()
     val view = LocalView.current
     DisposableEffect(sessionRunning) {
         view.keepScreenOn = sessionRunning
@@ -87,7 +89,7 @@ fun LiftbookRoot() {
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             entryProvider = entryProvider {
-                entry<WorkoutKey> { WorkoutScreen(todayRequests.intValue) { navHidden.value = it } }
+                entry<WorkoutKey> { WorkoutScreen(todayRequests.intValue, { navHidden.value = it }, transfer::onMenu) }
                 entry<StatsKey> { StatsScreen() }
                 entry<ExercisesKey> { ExercisesScreen() }
             },
@@ -115,6 +117,7 @@ fun LiftbookRoot() {
                 .fillMaxWidth()
                 .graphicsLayer { translationY = if (navHidden.value) hideRange * 2 else navOffset.floatValue },
         )
+        transferHost()
     }
     }
 }

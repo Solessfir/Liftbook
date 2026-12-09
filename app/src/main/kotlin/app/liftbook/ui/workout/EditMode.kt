@@ -397,7 +397,7 @@ private fun setTypeName(type: SetType): String = stringResource(
 )
 
 @Composable
-private fun SheetTitle(text: String) {
+internal fun SheetTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleLarge,
@@ -408,7 +408,7 @@ private fun SheetTitle(text: String) {
 }
 
 @Composable
-private fun SheetCaption(text: String) {
+internal fun SheetCaption(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
@@ -483,7 +483,7 @@ private fun ScopeChoice(scope: EditScope, onScope: (EditScope) -> Unit) {
 }
 
 @Composable
-private fun SheetButton(text: String, primary: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun SheetButton(text: String, primary: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()

@@ -74,6 +74,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.liftbook.data.PlanEdit
+import app.liftbook.ui.transfer.MenuAction
 import app.liftbook.ui.components.LiftbookIcons
 import app.liftbook.R
 import app.liftbook.data.WorkoutPage
@@ -92,6 +93,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.IsoFields
 
+private val MenuItems = listOf(
+    MenuAction.ExportAi to R.string.menu_export_ai,
+    MenuAction.Import to R.string.menu_import,
+    MenuAction.Export to R.string.menu_export,
+    MenuAction.Backup to R.string.menu_backup,
+)
+
 private val headerDate = DateTimeFormatter.ofPattern("EEE, MMM d")
 private val CardShape = RoundedCornerShape(Dimens.CardRadius)
 
@@ -100,9 +108,9 @@ private val CardShape = RoundedCornerShape(Dimens.CardRadius)
  * [onEditingChange] lets the root hide the nav bar while the program is being edited.
  */
 @Composable
-fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {}) {
+fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {}, onMenu: (MenuAction) -> Unit = {}) {
     val app = LocalContext.current.applicationContext as LiftbookApp
-    val vm = viewModel { WorkoutViewModel(app.container.workoutRepository) }
+    val vm = viewModel { WorkoutViewModel(app.container.workoutRepository, app.container.transferRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
     val pages = state.pages
     if (!state.loaded || pages.isEmpty()) {
@@ -129,6 +137,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
     val removedText = stringResource(R.string.set_removed)
     val exerciseRemovedText = stringResource(R.string.exercise_removed)
     val swappedText = stringResource(R.string.swapped)
+    val focusDismissedText = stringResource(R.string.focus_dismissed)
     val undoText = stringResource(R.string.undo)
     LaunchedEffect(vm) {
         vm.undo.collect { event ->
@@ -139,6 +148,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                     UndoEvent.Kind.SetRemoved -> removedText
                     UndoEvent.Kind.Removed -> exerciseRemovedText
                     UndoEvent.Kind.Swapped -> swappedText
+                    UndoEvent.Kind.FocusDismissed -> focusDismissedText
                 }.format(event.exerciseName)
                 val result = snackbar.showSnackbar(text, actionLabel = undoText, duration = SnackbarDuration.Short)
                 if (result == SnackbarResult.ActionPerformed) vm.undo(event)
@@ -218,6 +228,15 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                             editing = true
                         },
                     )
+                    for ((action, label) in MenuItems) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            onClick = {
+                                menu = false
+                                onMenu(action)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -311,6 +330,7 @@ private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage) {
                     }
                 },
                 onValues = { set, w, r -> vm.setValues(page, ex.position, set, w, r) },
+                onDismissFocus = { ex.focus?.let { vm.dismissFocus(it, ex.name) } },
                 onCheck = { set ->
                     when {
                         set.done || (set.weightGrams != null && set.reps != null) -> vm.toggleSet(page, ex.position, set)
@@ -413,28 +433,6 @@ internal fun CheckMark(done: Boolean, modifier: Modifier = Modifier) {
 
 internal val ExpandedCardShape = CardShape
 
-@Composable
-internal fun HowToButton(name: String, onClick: () -> Unit) {
-    val description = stringResource(R.string.how_to, name)
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(LiftbookColors.GlassOverlay),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("?", style = MaterialTheme.typography.labelMedium, color = LiftbookColors.TextSecondary)
-        }
-    }
-}
 
 @Composable
 internal fun MuscleLine(exercise: ExerciseUi) {

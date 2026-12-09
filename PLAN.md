@@ -75,7 +75,8 @@ Training is a full-body program done 3 times a week, so the home screen pages by
 - **Header**: one small, quiet line: date, ISO week and three dots for the week's workouts (`Wed, Dec 9 · week 50 ● ● ○`), plus the overflow menu. The date is tinted when not viewing today.
 - **Exercise list** styled like the original table: one rounded surface, one row per exercise with name, muscle subtitle and `3 × 8` target (a range like `3 × 6-8` when the template has one). While in progress the target turns into `2 / 3`; when all sets are done it becomes a check mark.
 - **Log the whole exercise in one tap**: tapping the target logs all its sets with the prefilled values, with an Undo snackbar ("Bench Press logged · Undo").
-- **Expanded row** (tap the name): one caption line with the last session ("Last time 60 × 8, 62.5 × 7, 6") and the `(?)` how-to link, then one line per set: `n | [62.5 kg] × [7] | ✓`.
+- **How-to**: long-press an exercise row to open its how-to link in a Custom Tab.
+- **Expanded row** (tap the name): one caption line with the last session ("Last time 60 × 8, 62.5 × 7, 6") then one line per set: `n | [62.5 kg] × [7] | ✓`.
 - **Prefill** = the last lifted values for that exercise and set; an extra set, or a set with no history, takes the values of the set above it. The first time an exercise is done the values are empty and the first ✓ opens the missing value for typing. Values swiped or typed on an open set are kept in memory until it is logged. No progression targets.
 - **Editing values**: weight and reps are separate chips on every set, so each set can differ (12, 12, 10). Swipe a chip left/right to decrement/increment (weight by the exercise's increment, reps by 1) with a haptic tick per step; tap it to type a number directly. Changing a value does not log the set; ✓ does.
 - **Extra or fewer sets**: swipe a set row (outside its value chips) left-to-right to add one more set below it with the same values; right-to-left removes the set (Undo snackbar). Both apply to this workout only; the template keeps its set count.
@@ -142,7 +143,7 @@ Charts drawn with Compose `Canvas` (no chart library). Time range selector: 4w /
 Goal: a plain-text format that a person or an AI can read and rewrite safely, and the app can parse strictly. Markdown is a projection of the DB, never its source of truth.
 
 - **Manual**: export the program, a week, or full history via the Storage Access Framework (`CreateDocument` / `OpenDocument`) and the share sheet; import a file or shared text.
-- **Auto-export (backup)**: optionally pick a folder once (persisted SAF tree permission). The app keeps `program.md` and one file per ISO week (`2026-W50.md`) up to date there.
+- **Auto-export (backup)**: optionally pick a folder once (persisted SAF tree permission). The app keeps `program.md` and one file per ISO week (`2026-W50.md`) up to date there: all weeks when the folder is picked, then the program and the last two weeks each time the app goes to the background.
 
 ```markdown
 ---
@@ -183,9 +184,10 @@ Rules:
 - One exercise per numbered line, fields separated by `|`, fixed order: name, muscles, sets × reps, optional increment.
 - **Lenient input, canonical output**: accept `x`, `X`, `×`, `*` and `-`, `–` when parsing; export always writes `×` and `-`.
 - **Notes survive**: an unrecognized line under an exercise becomes that exercise's note; a `## Notes` section passes through untouched.
-- Exercises are matched by name or alias (case-insensitive). Unknown names create a custom exercise, and the diff preview flags close matches ("new exercise - did you mean Bench Press?").
+- Exercises are matched by name or alias (case-insensitive, singular or plural). Unknown names create a custom exercise, and the diff preview flags close matches ("new exercise - did you mean Bench Press?").
 - Import shows a **diff preview** (added / removed / changed exercises and sets) before applying, with undo.
 - Parse errors report the line number and keep the existing data untouched.
+- A program import replaces the template; an exercise whose note line is missing keeps its current note (`- note:` with nothing after it clears it). A week import only adds workouts on dates that have none, so logged history is never overwritten.
 - Markdown is lossy (no IDs or timestamps). Android Auto Backup of the DB is the full-fidelity backup.
 - Round-trip unit tests: `export(import(md)) == md` for canonical input.
 
@@ -202,8 +204,9 @@ Low friction between the app and any AI chat, while the app stays fully usable w
 - **Import back**: Liftbook is a share target for text, and *Import* in the menu also reads the clipboard or a file.
   - Program changes go through the same diff preview and undo as Markdown import.
   - **Focus notes** are short items tied to an exercise ("Bench Press - stalled for 4 weeks, try 3 × 5"). They show as a small dot on that row and as text in its expanded caption, and expire after a set number of weeks or when dismissed.
-  - Free-form advice outside the blocks is kept as a note on the import and shown once.
-- Reuses the section 3.6 parser and diff. Format: `type: ai-report` for the export, `type: ai-reply` for the import.
+  - Blocks are found anywhere in the reply, fenced or not; the text around them is shown once as advice in the preview.
+  - Pasting the report itself back changes nothing.
+- Reuses the section 3.6 parser and diff. Format: `type: ai-report` for the export (skipped on import); the reply carries ordinary `type: program` and `type: focus` blocks.
 
 ## 4. Tech stack
 

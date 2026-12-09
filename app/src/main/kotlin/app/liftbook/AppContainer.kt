@@ -4,11 +4,17 @@ import android.content.Context
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.liftbook.data.ProgramRepository
+import app.liftbook.data.BackupWriter
 import app.liftbook.data.SessionRepository
+import app.liftbook.data.SettingsStore
+import app.liftbook.data.TransferRepository
 import app.liftbook.data.WorkoutRepository
 import app.liftbook.data.db.LiftbookDatabase
 import app.liftbook.data.seed.Seeder
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Manual DI: one instance per process, everything created lazily off the startup path. */
 class AppContainer(context: Context) {
@@ -29,4 +35,16 @@ class AppContainer(context: Context) {
     val sessionRepository by lazy { SessionRepository(database) }
 
     val workoutRepository by lazy { WorkoutRepository(database, seeder, sessionRepository) }
+
+    val transferRepository by lazy { TransferRepository(database, seeder) }
+
+    val settings by lazy { SettingsStore(appContext) }
+
+    val backup by lazy { BackupWriter(appContext, transferRepository, settings) }
+
+    /** Outlives screens, so a backup started as the app goes to the background still finishes. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Text shared to Liftbook from another app, waiting for the import preview. */
+    val incomingText = MutableStateFlow<String?>(null)
 }
