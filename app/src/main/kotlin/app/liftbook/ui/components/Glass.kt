@@ -3,6 +3,7 @@ package app.liftbook.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
@@ -40,6 +41,8 @@ import app.liftbook.ui.theme.LiftbookColors
 class Backdrop internal constructor(internal val layer: GraphicsLayer) {
     internal var origin = Offset.Zero
 }
+
+val LocalBackdrop = staticCompositionLocalOf<Backdrop> { error("No Backdrop provided") }
 
 @Composable
 fun rememberBackdrop(): Backdrop {

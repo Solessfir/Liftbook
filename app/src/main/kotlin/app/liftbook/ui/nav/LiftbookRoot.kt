@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -27,7 +28,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import app.liftbook.ui.components.backdropSource
+import app.liftbook.ui.components.LocalBackdrop
 import app.liftbook.ui.components.rememberBackdrop
 import app.liftbook.ui.exercises.ExercisesScreen
 import app.liftbook.ui.stats.StatsScreen
@@ -50,6 +51,7 @@ fun LiftbookRoot() {
         }
     }
 
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Box(
         Modifier
             .fillMaxSize()
@@ -59,8 +61,7 @@ fun LiftbookRoot() {
             backStack = backStack,
             modifier = Modifier
                 .fillMaxSize()
-                .nestedScroll(hideOnScroll)
-                .backdropSource(backdrop),
+                .nestedScroll(hideOnScroll),
             onBack = { backStack.removeLastOrNull() },
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
@@ -92,5 +93,6 @@ fun LiftbookRoot() {
                 .fillMaxWidth()
                 .graphicsLayer { translationY = navOffset.floatValue },
         )
+    }
     }
 }

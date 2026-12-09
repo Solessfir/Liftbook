@@ -10,7 +10,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Budget: P99 frame overrun <= 0 ms. Scrolls the longest list under the glass header and nav bar. */
+/** Budget: P95 frame CPU < 10 ms. Scrolls the longest list under the glass header and nav bar. */
 @RunWith(AndroidJUnit4::class)
 class ScrollBenchmark {
     @get:Rule

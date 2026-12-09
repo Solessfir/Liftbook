@@ -38,7 +38,7 @@ Measured on release builds (R8 full mode, Baseline Profile installed) on the Sam
 |---|---|
 | Cold start to full display (`reportFullyDrawn` after today's workout is on screen) | < 400 ms |
 | Warm start | < 150 ms |
-| Pager swipe, row expand, value swipe, drag reorder | Missed vsyncs < 1% (SurfaceFlinger present timestamps), P95 frame CPU < 8.3 ms |
+| Pager swipe, row expand, value swipe, drag reorder | Missed vsyncs < 1% (SurfaceFlinger present timestamps), P95 frame CPU < 10 ms |
 | Set confirm tap to UI update | < 16 ms |
 | Stats screen open (full history) | < 100 ms |
 

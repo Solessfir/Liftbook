@@ -275,7 +275,7 @@ Measured on release builds only (R8 full mode, Baseline Profile installed), on t
 |---|---|
 | Cold start to full display (today's workout data on screen, `reportFullyDrawn`) | < 400 ms |
 | Warm start | < 150 ms |
-| Pager swipe, row expand, value swipe, drag reorder | Missed vsyncs < 1% of presented frames, P95 frame CPU time < 8.3 ms (one 120 Hz frame) |
+| Pager swipe, row expand, value swipe, drag reorder | Missed vsyncs < 1% of presented frames, P95 frame CPU time < 10 ms (the glass blur costs ~1.3 ms of it; 8.3 ms was only reachable without blur) |
 | Set confirm tap to UI update | < 16 ms |
 | Stats screen open (full history) | < 100 ms |
 

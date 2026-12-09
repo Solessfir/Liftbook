@@ -30,9 +30,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.liftbook.LiftbookApp
 import app.liftbook.R
 import app.liftbook.ui.components.GlassHeader
+import app.liftbook.ui.components.rememberPrefetchingListState
 import app.liftbook.ui.components.MuscleDot
 import app.liftbook.ui.components.backdropSource
-import app.liftbook.ui.components.rememberBackdrop
+import app.liftbook.ui.components.LocalBackdrop
 import app.liftbook.ui.components.screenContentPadding
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
@@ -42,10 +43,11 @@ fun ExercisesScreen() {
     val app = LocalContext.current.applicationContext as LiftbookApp
     val vm = viewModel { ExercisesViewModel(app.container.programRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
-    val backdrop = rememberBackdrop()
+    val backdrop = LocalBackdrop.current
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
+            state = rememberPrefetchingListState(),
             modifier = Modifier
                 .fillMaxSize()
                 .backdropSource(backdrop)

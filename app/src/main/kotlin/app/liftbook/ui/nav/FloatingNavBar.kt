@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -86,7 +87,8 @@ private fun NavItem(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .then(if (selected) Modifier.background(LiftbookColors.Tonal, ItemShape) else Modifier)
+            .clip(ItemShape)
+            .then(if (selected) Modifier.background(LiftbookColors.Tonal) else Modifier)
             .selectable(selected = selected, onClick = onClick, role = Role.Tab),
         contentAlignment = Alignment.Center,
     ) {
