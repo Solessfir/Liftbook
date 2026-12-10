@@ -1,8 +1,7 @@
 package app.liftbook.ui.workout
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,14 +18,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.liftbook.ui.components.ExerciseDrag
 import app.liftbook.ui.components.LocalExerciseDrag
-import app.liftbook.ui.theme.LiftbookColors
 
 private const val GapKey = "drop-gap"
 private val GapHeight = 76.dp
@@ -91,14 +88,7 @@ internal fun rememberDropTarget(list: LazyListState, active: Boolean, keys: List
 
 internal fun LazyListScope.dropGap() {
     item(key = GapKey, contentType = 2) {
-        Box(
-            Modifier
-                .animateItem()
-                .fillMaxWidth()
-                .height(GapHeight)
-                .padding(vertical = 4.dp)
-                .clip(ExpandedCardShape)
-                .background(LiftbookColors.GlassOverlay),
-        )
+        // Plain space: the carried card covers it, so a drawn slot would show as a second card.
+        Spacer(Modifier.animateItem().fillMaxWidth().height(GapHeight))
     }
 }

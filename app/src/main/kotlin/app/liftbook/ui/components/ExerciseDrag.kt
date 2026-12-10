@@ -26,7 +26,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -113,7 +112,6 @@ fun CarriedExercise(drag: ExerciseDrag) {
             }
             .padding(horizontal = Dimens.Gutter)
             .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(Dimens.CardRadius))
             .clip(RoundedCornerShape(Dimens.CardRadius))
             .background(LiftbookColors.Surface3)
             .heightIn(min = 68.dp)
