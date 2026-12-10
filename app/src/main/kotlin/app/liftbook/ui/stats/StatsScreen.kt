@@ -247,11 +247,18 @@ private fun ConsistencyCard(s: Stats) {
             LegendSwatch(LiftbookColors.Surface3)
             LegendText(stringResource(R.string.rest_day))
             Spacer(Modifier.width(12.dp))
-            for (alpha in listOf(0.37f, 0.65f, 1f)) {
-                LegendSwatch(visits.copy(alpha = alpha))
-                Spacer(Modifier.width(2.dp))
+            // Older workouts may carry a feel score; otherwise every visit has the same shade.
+            if (s.averageFeel != null) {
+                for (alpha in listOf(0.37f, 0.65f, 1f)) {
+                    LegendSwatch(visits.copy(alpha = alpha))
+                    Spacer(Modifier.width(2.dp))
+                }
+                LegendText(stringResource(R.string.feel_low_high))
+            } else {
+                LegendSwatch(visits.copy(alpha = 0.6f))
+                Spacer(Modifier.width(4.dp))
+                LegendText(stringResource(R.string.nav_workout))
             }
-            LegendText(stringResource(R.string.feel_low_high))
         }
     }
 }

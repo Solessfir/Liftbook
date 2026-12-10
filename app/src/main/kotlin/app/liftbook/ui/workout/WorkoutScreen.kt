@@ -95,7 +95,6 @@ import app.liftbook.ui.theme.LiftbookColors
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.temporal.IsoFields
 
 private val MenuItems = listOf(
     MenuAction.ExportAi to R.string.menu_export_ai,
@@ -213,18 +212,11 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                 return@GlassHeader
             }
             Text(
-                text = stringResource(R.string.header_date, headerDate.format(current.date), current.date.isoWeek()),
+                // Counts every stored workout, so it reads the same whichever weekday a training week starts.
+                text = stringResource(R.string.header_date, headerDate.format(current.date), pagerState.currentPage + 1),
                 style = MaterialTheme.typography.bodyMedium,
                 // Brighter when looking at another day than today.
                 color = if (current.date == state.today) LiftbookColors.TextSecondary else LiftbookColors.Text,
-            )
-            Spacer(Modifier.width(10.dp))
-            val week = current.date.weekKey()
-            val inWeek = pages.filter { it.date.weekKey() == week }
-            WeekDots(
-                current = inWeek.indexOf(current) + 1,
-                done = state.doneDates.count { it.weekKey() == week },
-                total = maxOf(WorkoutsPerWeek, inWeek.size),
             )
             Spacer(Modifier.weight(1f))
             Box {
@@ -306,11 +298,8 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
     }
 }
 
-private const val WorkoutsPerWeek = 3
 
-private fun LocalDate.isoWeek(): Int = get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
 
-private fun LocalDate.weekKey(): Int = get(IsoFields.WEEK_BASED_YEAR) * 100 + isoWeek()
 
 @Composable
 private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage) {
@@ -356,69 +345,6 @@ private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage) {
                 onAdd = { set -> vm.addSet(page, ex.position, set) },
                 onRemove = { set -> vm.removeSet(page, ex.position, set, ex.name) },
             )
-        }
-        item(key = "feel", contentType = 1) {
-            FeelControl(ui.feel) { vm.setFeel(page, it) }
-        }
-    }
-}
-
-@Composable
-private fun FeelControl(feel: Int?, onFeel: (Int?) -> Unit) {
-    Column(Modifier.padding(top = 20.dp)) {
-        Text(
-            text = stringResource(R.string.feel),
-            style = MaterialTheme.typography.labelMedium,
-            color = LiftbookColors.TextSecondary,
-            modifier = Modifier.padding(start = Dimens.Inset, bottom = 8.dp),
-        )
-        // Container 20 with 4 padding, so segments are 16: concentric.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(LiftbookColors.GlassOverlay)
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            for (n in 1..10) {
-                val selected = n == feel
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .then(if (selected) Modifier.background(LiftbookColors.Tonal) else Modifier)
-                        .clickable(role = Role.RadioButton) { onFeel(if (selected) null else n) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "$n",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) LiftbookColors.Text else LiftbookColors.TextTertiary,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WeekDots(current: Int, done: Int, total: Int) {
-    val description = stringResource(R.string.week_dots, current, total, done)
-    val filled = LiftbookColors.Mark
-    val empty = LiftbookColors.TextTertiary
-    Canvas(
-        Modifier
-            .size(width = (total * 6 + (total - 1) * 4).dp, height = 6.dp)
-            .semantics { contentDescription = description },
-    ) {
-        val r = size.height / 2
-        val step = size.height + 4.dp.toPx()
-        repeat(total) { i ->
-            val c = Offset(r + i * step, r)
-            if (i < done) drawCircle(filled, r, c) else drawCircle(empty, r - 0.6.dp.toPx(), c, style = Stroke(1.2.dp.toPx()))
         }
     }
 }

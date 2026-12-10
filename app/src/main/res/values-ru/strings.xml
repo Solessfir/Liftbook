@@ -4,8 +4,7 @@
     <string name="nav_stats">Статистика</string>
     <string name="nav_exercises">Упражнения</string>
     <string name="more_options">Ещё</string>
-    <string name="week_dots">Тренировка %1$d из %2$d на этой неделе, выполнено %3$d</string>
-    <string name="header_date">%1$s · неделя %2$d</string>
+    <string name="header_date">%1$s · тренировка %2$d</string>
     <string name="stats_empty">Статистика появится после первых тренировок.</string>
     <string name="exercises_in_program">В программе</string>
     <string name="exercises_library">Библиотека</string>

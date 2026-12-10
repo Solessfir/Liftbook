@@ -5,8 +5,7 @@
     <string name="nav_stats">Stats</string>
     <string name="nav_exercises">Exercises</string>
     <string name="more_options">More options</string>
-    <string name="week_dots">Workout %1$d of %2$d this week, %3$d done</string>
-    <string name="header_date">%1$s · week %2$d</string>
+    <string name="header_date">%1$s · workout %2$d</string>
     <string name="stats_empty">Stats appear after your first workouts.</string>
     <string name="exercises_in_program">In your program</string>
     <string name="exercises_library">Library</string>

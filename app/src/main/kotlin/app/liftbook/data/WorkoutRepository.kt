@@ -178,7 +178,6 @@ class WorkoutRepository(
 
     suspend fun updateSet(id: Long, weightGrams: Int, reps: Int) = dao.updateSet(id, weightGrams, reps)
 
-    suspend fun setFeel(workoutId: Long, feel: Int?) = dao.updateFeel(workoutId, feel)
 
     /** Inserts a set of [type] at [index], shifting later logged sets down. */
     suspend fun addSet(workoutExerciseId: Long, setTypes: List<SetType>, index: Int, type: SetType) =

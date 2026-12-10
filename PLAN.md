@@ -72,7 +72,7 @@ Takeaways for a personal app:
 Training is a full-body program done 3 times a week, so the home screen pages by **workout**, not by week.
 
 - `HorizontalPager` of workouts, paged by swiping the header bar (no arrow buttons). Opens on today's (or the next planned) workout. Long-press the header or re-tap the *Workout* tab to jump back to today.
-- **Header**: one small, quiet line: date, ISO week and three dots for the week's workouts (`Wed, Dec 9 · week 50 ● ● ○`), plus the overflow menu. The date is tinted when not viewing today.
+- **Header**: one small, quiet line: the date and a running workout number (`Wed, Dec 9 · workout 14`), plus the overflow menu. The number counts every stored workout, so it doesn't depend on which weekday a training week starts. The date is tinted when not viewing today.
 - **Exercise list** styled like the original table: one rounded surface, one row per exercise with name, muscle subtitle and `3 × 8` target (a range like `3 × 6-8` when the template has one). While in progress the target turns into `2 / 3`; when all sets are done it becomes a check mark.
 - **Log the whole exercise in one tap**: tapping the target logs all its sets with the prefilled values, with an Undo snackbar ("Bench Press logged · Undo").
 - **How-to**: long-press an exercise row to open its how-to link in a Custom Tab.
@@ -82,7 +82,7 @@ Training is a full-body program done 3 times a week, so the home screen pages by
 - **Extra or fewer sets**: swipe a set row (outside its value chips) left-to-right to add one more set below it with the same values; right-to-left removes the set (Undo snackbar). Both apply to this workout only; the template keeps its set count.
 - **Plate hint**: for barbell and EZ-bar exercises the expanded row's caption adds the plates per side for the current weight, e.g. `Per side: 20 + 20` for 100 kg on a 20 kg bar. Greedy over the available plates (Settings, default 20 / 15 / 10 / 5 / 2.5 / 1.25 kg); a weight the plates can't make exactly gets a `≈`. Derived on the fly, nothing stored. Bar weight is per exercise (default 20 kg barbell, 10 kg EZ bar), set in the edit sheet.
 - **Fixing mistakes**: tap a done ✓ to un-log the set (its values stay). Logged sets keep their editable chips, so a wrong weight or rep count is fixed in place.
-- **Feel**: an optional segmented 1-10 control at the end of the list for the whole workout (tap the selected value again to clear). Unset by default.
+- **No feel score**: the 1-10 feel control was removed from the workout screen as clutter. `Workout.feel` stays in the schema and in Markdown, so imported or older scores still show in Stats; the Feel card and the shaded calendar legend appear only when scores exist.
 - **First run**: with no history the value chips show `–` and the caption reads "First time · swipe or tap a value to set it". One-tap exercise logging is disabled until values exist.
 - Skipped sets and exercises simply stay empty. No warnings.
 - **History is editable**: past workouts show their logged data with the same chips, ✓ and set swipes, so any session can be corrected later. Edits there never touch the template or other workouts; prefill and stats simply follow the corrected logs. Tapping a session in an exercise's history opens that workout. Pages are the stored workouts plus today's plan; the plan becomes a stored workout on its first write (copy-on-write). There is no schedule, so later days don't get pages yet.
@@ -304,7 +304,7 @@ Practices:
 ## 7. Milestones
 
 1. **Skeleton** - project setup, theme (dark, monochrome), floating nav bar, Room 3 schema, seed exercises, seed the program from the screenshot. Macrobenchmark module, Baseline Profile generator, JankStats, R8 full mode.
-2. **Workout view** - pager by workout, rows with expand, one-tap exercise logging, swipe/tap value editing, set add/remove swipes, history editing, plate hint, last-session caption, feel slider, `(?)` Custom Tab.
+2. **Workout view** - pager by workout, rows with expand, one-tap exercise logging, swipe/tap value editing, set add/remove swipes, history editing, plate hint, last-session caption, `(?)` Custom Tab.
 3. **Edit mode** - reorder, edit sets/reps/types/increment, swap, add/delete, apply-scope choice.
 4. **Sessions** - session button, auto-start/stop, bulk-logging detection, keep-screen-on.
 5. **Markdown + AI round-trip** - exporter, parser, diff preview, auto-export folder, round-trip tests, export for AI, share-target import, focus notes.
