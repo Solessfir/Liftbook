@@ -39,7 +39,7 @@ class Seeder(
             val version = settings.seedVersionNow()
             db.withWriteTransaction {
                 if (db.exerciseDao().count() == 0) seedFresh()
-                else if (version < SeedVersion) topUp()
+                else if (version < SeedVersion) topUp(version)
             }
             if (version < SeedVersion) settings.setSeedVersion(SeedVersion)
             done = true
@@ -59,16 +59,21 @@ class Seeder(
         seedWorkout(dayIds.first(), first, idByName, seedLoggedDate)
     }
 
-    /** Version 2: library additions, and days B and C for a program that still has only its first day. */
-    private suspend fun topUp() {
+    /**
+     * Library additions for every older install. Version 2 adds days B and C to a program that still
+     * has only its first day; version 3 moves day B's crunch from the cable to the machine.
+     */
+    private suspend fun topUp(from: Int) {
         val existing = db.exerciseDao().names().associateBy { it.name.lowercase() }
         val missing = seedExercises.filter { it.name.lowercase() !in existing }
         val newIds = if (missing.isEmpty()) emptyList() else db.exerciseDao().insertAll(missing)
         val idByName = existing.values.associate { it.name to it.id } + missing.zip(newIds) { e, id -> e.name to id }
         val program = db.programDao().activeProgramId() ?: return
         val days = db.programDao().dayCount(program)
-        if (days == 1) {
+        if (from < 2 && days == 1) {
             seedDays.drop(1).forEachIndexed { i, day -> insertDay(program, i + 1, day, idByName) }
+        } else if (from < 3) {
+            db.programDao().swapInDay(program, "Workout B", idByName.getValue("Cable Crunch"), idByName.getValue("Machine Crunch"))
         }
     }
 
@@ -129,7 +134,7 @@ class Seeder(
 }
 
 /** Bumped when [Seeder.topUp] has something new for existing installs. */
-private const val SeedVersion = 2
+private const val SeedVersion = 3
 
 /** Mon/Wed/Fri-like spacing over four weeks before the first logged session. */
 private val BenchHistoryDays = listOf(30L, 28L, 26L, 23L, 21L, 19L, 16L, 14L, 12L, 9L, 7L, 5L, 2L)

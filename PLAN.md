@@ -346,7 +346,7 @@ Workout B (back, shoulders, hamstrings), 23 working sets.
 | 6 | Reverse Pec Deck | Rear delts | 2 × 12-20 | |
 | 7 | Hammer Curl | Biceps, forearms | 2 × 10-12 | |
 | 8 | Seated Calf Raise | Calves | 3 × 12-20 | |
-| 9 | Cable Crunch | Abs | 2 × 12-15 | |
+| 9 | Machine Crunch | Abs | 2 × 12-15 | |
 
 Workout C (balanced, arms and isolation), 25 working sets.
 

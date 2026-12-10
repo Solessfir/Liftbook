@@ -165,6 +165,14 @@ interface ProgramDao {
     @Query("SELECT COUNT(*) FROM program_day WHERE programId = :programId")
     suspend fun dayCount(programId: Long): Int
 
+    @Query(
+        """
+        UPDATE program_exercise SET exerciseId = :to
+        WHERE exerciseId = :from AND dayId IN (SELECT id FROM program_day WHERE programId = :programId AND name = :day)
+        """
+    )
+    suspend fun swapInDay(programId: Long, day: String, from: Long, to: Long)
+
     @Query("SELECT * FROM program_exercise WHERE dayId = :dayId ORDER BY position")
     suspend fun dayRows(dayId: Long): List<ProgramExerciseEntity>
 

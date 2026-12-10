@@ -103,6 +103,7 @@ internal val seedExercises: List<ExerciseEntity> = listOf(
     // Core
     ex("Hanging Leg Raise", Bodyweight, 2.5, listOf(Abs)),
     ex("Cable Crunch", Cable, 2.5, listOf(Abs)),
+    ex("Machine Crunch", Machine, 5.0, listOf(Abs), aliases = listOf("Ab Crunch Machine")),
     ex("Plank", Bodyweight, 2.5, listOf(Abs), listOf(Obliques)),
     ex("Kettlebell Swing", Kettlebell, 4.0, listOf(Glutes, Hamstrings), listOf(LowerBack)),
 )
@@ -145,7 +146,7 @@ internal val seedDays: List<SeedDay> = listOf(
             SeedProgramItem("Reverse Pec Deck", 2, 12, 20),
             SeedProgramItem("Hammer Curl", 2, 10, 12),
             SeedProgramItem("Seated Calf Raise", 3, 12, 20),
-            SeedProgramItem("Cable Crunch", 2, 12, 15),
+            SeedProgramItem("Machine Crunch", 2, 12, 15),
         ),
     ),
     SeedDay(
