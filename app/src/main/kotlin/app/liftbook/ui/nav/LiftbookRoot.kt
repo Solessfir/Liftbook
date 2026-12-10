@@ -37,6 +37,13 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigation3.ui.defaultPopTransitionSpec
+import androidx.navigation3.ui.defaultTransitionSpec
+import androidx.navigation3.scene.Scene
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import app.liftbook.ui.components.LocalBackdrop
 import app.liftbook.ui.components.rememberBackdrop
 import app.liftbook.ui.exercises.ExerciseDetailScreen
@@ -46,6 +53,17 @@ import app.liftbook.ui.workout.WorkoutScreen
 import app.liftbook.ui.settings.SettingsScreen
 import app.liftbook.ui.transfer.MenuAction
 import app.liftbook.ui.transfer.rememberTransferHost
+
+private const val TabMarker = "liftbook.tab"
+private val Tab = mapOf(TabMarker to true)
+private val Instant = EnterTransition.None togetherWith ExitTransition.None
+private val push = defaultTransitionSpec<NavKey>()
+private val pop = defaultPopTransitionSpec<NavKey>()
+
+/** Tab switches from the nav bar swap screens at once; detail screens keep the platform transition. */
+private fun AnimatedContentTransitionScope<Scene<NavKey>>.betweenTabs(): Boolean =
+    initialState.entries.lastOrNull()?.metadata?.containsKey(TabMarker) == true &&
+        targetState.entries.lastOrNull()?.metadata?.containsKey(TabMarker) == true
 
 @Composable
 fun LiftbookRoot() {
@@ -87,16 +105,18 @@ fun LiftbookRoot() {
                 .fillMaxSize()
                 .nestedScroll(hideOnScroll),
             onBack = { backStack.removeLastOrNull() },
+            transitionSpec = { if (betweenTabs()) Instant else push(this) },
+            popTransitionSpec = { if (betweenTabs()) Instant else pop(this) },
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             entryProvider = entryProvider {
-                entry<WorkoutKey> { WorkoutScreen(todayRequests.intValue, { navHidden.value = it }) { action ->
+                entry<WorkoutKey>(metadata = Tab) { WorkoutScreen(todayRequests.intValue, { navHidden.value = it }) { action ->
                     if (action == MenuAction.Settings) backStack.add(SettingsKey) else transfer.onMenu(action)
                 } }
-                entry<StatsKey> { StatsScreen({ backStack.add(ExerciseKey(it)) }, { navHidden.value = it }) }
-                entry<ExercisesKey> { ExercisesScreen { backStack.add(ExerciseKey(it)) } }
+                entry<StatsKey>(metadata = Tab) { StatsScreen({ backStack.add(ExerciseKey(it)) }, { navHidden.value = it }) }
+                entry<ExercisesKey>(metadata = Tab) { ExercisesScreen { backStack.add(ExerciseKey(it)) } }
                 entry<SettingsKey> { SettingsScreen({ transfer.onMenu(MenuAction.Backup) }) { backStack.removeLastOrNull() } }
                 entry<ExerciseKey> { ExerciseDetailScreen(it.id) { backStack.removeLastOrNull() } }
             },
