@@ -208,4 +208,25 @@
     <string name="widget_name">Today\'s workout</string>
     <string name="widget_description">Today\'s exercises and what is done</string>
     <string name="today">Today</string>
+    <string name="programs">Programs</string>
+    <string name="new_program">New program</string>
+    <string name="add_day">Add day</string>
+    <string name="day_name">Workout %1$s</string>
+    <string name="program_default">Program %1$d</string>
+    <string name="copy_program">Copy %1$s</string>
+    <string name="start_empty">Start empty</string>
+    <string name="rename">Rename</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="delete">Delete</string>
+    <string name="use_program">Use</string>
+    <string name="active_program">Active</string>
+    <string name="deleted">%1$s deleted</string>
+    <string name="empty_day">Empty day. Hold an exercise in Exercises and drop it here.</string>
+    <string name="create">Create</string>
+    <string name="rename_day">Rename day</string>
+    <string name="rename_program">Rename program</string>
+    <plurals name="exercise_count">
+        <item quantity="one">%1$d exercise</item>
+        <item quantity="other">%1$d exercises</item>
+    </plurals>
 </resources>

@@ -212,4 +212,27 @@
     <string name="widget_name">Тренировка на сегодня</string>
     <string name="widget_description">Упражнения на сегодня и что уже сделано</string>
     <string name="today">Сегодня</string>
+    <string name="programs">Программы</string>
+    <string name="new_program">Новая программа</string>
+    <string name="add_day">Добавить день</string>
+    <string name="day_name">Тренировка %1$s</string>
+    <string name="program_default">Программа %1$d</string>
+    <string name="copy_program">Копия: %1$s</string>
+    <string name="start_empty">Пустая</string>
+    <string name="rename">Переименовать</string>
+    <string name="duplicate">Копировать</string>
+    <string name="delete">Удалить</string>
+    <string name="use_program">Выбрать</string>
+    <string name="active_program">Текущая</string>
+    <string name="deleted">%1$s удалено</string>
+    <string name="empty_day">Пустой день. Удерживайте упражнение в «Упражнениях» и перетащите сюда.</string>
+    <string name="create">Создать</string>
+    <string name="rename_day">Переименовать день</string>
+    <string name="rename_program">Переименовать программу</string>
+    <plurals name="exercise_count">
+        <item quantity="one">%1$d упражнение</item>
+        <item quantity="few">%1$d упражнения</item>
+        <item quantity="many">%1$d упражнений</item>
+        <item quantity="other">%1$d упражнения</item>
+    </plurals>
 </resources>

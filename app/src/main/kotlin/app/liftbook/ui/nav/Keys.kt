@@ -16,4 +16,7 @@ data object ExercisesKey : NavKey
 data object SettingsKey : NavKey
 
 @Serializable
+data object ProgramsKey : NavKey
+
+@Serializable
 data class ExerciseKey(val id: Long) : NavKey

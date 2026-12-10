@@ -205,7 +205,59 @@ interface ProgramDao {
 
     @Query("DELETE FROM program_exercise WHERE dayId = :dayId")
     suspend fun clearDay(dayId: Long)
+
+    @Query("SELECT * FROM program ORDER BY id")
+    fun programs(): Flow<List<ProgramEntity>>
+
+    @Query(
+        """
+        SELECT d.id, d.programId, d.name, (SELECT COUNT(*) FROM program_exercise pe WHERE pe.dayId = d.id) AS exercises
+        FROM program_day d ORDER BY d.programId, d.position
+        """
+    )
+    fun daySummaries(): Flow<List<DaySummary>>
+
+    @Query("SELECT * FROM program WHERE id = :id")
+    suspend fun program(id: Long): ProgramEntity?
+
+    @Query("SELECT * FROM program_day WHERE programId = :programId ORDER BY position")
+    suspend fun days(programId: Long): List<ProgramDayEntity>
+
+    @Query("SELECT * FROM program_day WHERE id = :id")
+    suspend fun day(id: Long): ProgramDayEntity?
+
+    @Query("SELECT * FROM program_exercise WHERE dayId IN (:dayIds) ORDER BY dayId, position")
+    suspend fun rowsOf(dayIds: List<Long>): List<ProgramExerciseEntity>
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM program_day WHERE programId = :programId")
+    suspend fun nextDayPosition(programId: Long): Int
+
+    @Query("UPDATE program SET isActive = (id = :id)")
+    suspend fun activate(id: Long)
+
+    @Query("UPDATE program SET name = :name WHERE id = :id")
+    suspend fun renameProgram(id: Long, name: String)
+
+    @Query("UPDATE program_day SET name = :name WHERE id = :id")
+    suspend fun renameDay(id: Long, name: String)
+
+    @Query("DELETE FROM program WHERE id = :id")
+    suspend fun deleteProgram(id: Long)
+
+    @Query("DELETE FROM program_day WHERE id = :id")
+    suspend fun deleteDay(id: Long)
+
+    @Insert
+    suspend fun insertDays(days: List<ProgramDayEntity>)
+
+    @Query("SELECT id, dayId FROM workout WHERE dayId IN (:dayIds)")
+    suspend fun workoutsOf(dayIds: List<Long>): List<DoneWorkout>
+
+    @Query("UPDATE workout SET dayId = :dayId WHERE id IN (:workoutIds)")
+    suspend fun relinkWorkouts(workoutIds: List<Long>, dayId: Long)
 }
+
+data class DaySummary(val id: Long, val programId: Long, val name: String, val exercises: Int)
 
 @Dao
 interface WorkoutDao {
@@ -278,6 +330,9 @@ interface WorkoutDao {
 
     @Query("SELECT COUNT(*) FROM workout WHERE date = :date")
     suspend fun countOn(date: LocalDate): Int
+
+    @Query("SELECT id FROM workout WHERE date = :date AND dayId IS :dayId ORDER BY position DESC LIMIT 1")
+    suspend fun workoutFor(date: LocalDate, dayId: Long?): Long?
 
     @Query("SELECT id FROM workout_exercise WHERE workoutId = :workoutId ORDER BY position")
     suspend fun exerciseIds(workoutId: Long): List<Long>

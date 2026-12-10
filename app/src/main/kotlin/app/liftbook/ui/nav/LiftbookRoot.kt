@@ -58,6 +58,7 @@ import app.liftbook.ui.components.endTypingOnTouchOutside
 import app.liftbook.ui.components.rememberBackdrop
 import app.liftbook.ui.exercises.ExerciseDetailScreen
 import app.liftbook.ui.exercises.ExercisesScreen
+import app.liftbook.ui.programs.ProgramsScreen
 import app.liftbook.ui.settings.SettingsScreen
 import app.liftbook.ui.stats.StatsScreen
 import app.liftbook.ui.transfer.MenuAction
@@ -139,10 +140,15 @@ fun LiftbookRoot() {
             ),
             entryProvider = entryProvider {
                 entry<WorkoutKey>(metadata = Tab) { WorkoutScreen(todayRequests.intValue, { navHidden.value = it }) { action ->
-                    if (action == MenuAction.Settings) backStack.add(SettingsKey) else transfer.onMenu(action)
+                    when (action) {
+                        MenuAction.Settings -> backStack.add(SettingsKey)
+                        MenuAction.Programs -> backStack.add(ProgramsKey)
+                        else -> transfer.onMenu(action)
+                    }
                 } }
                 entry<StatsKey>(metadata = Tab) { StatsScreen({ backStack.add(ExerciseKey(it)) }, { navHidden.value = it }) }
                 entry<ExercisesKey>(metadata = Tab) { ExercisesScreen { backStack.add(ExerciseKey(it)) } }
+                entry<ProgramsKey> { ProgramsScreen { backStack.removeLastOrNull() } }
                 entry<SettingsKey> { SettingsScreen({ transfer.onMenu(MenuAction.Backup) }) { backStack.removeLastOrNull() } }
                 entry<ExerciseKey> { ExerciseDetailScreen(it.id) { backStack.removeLastOrNull() } }
             },

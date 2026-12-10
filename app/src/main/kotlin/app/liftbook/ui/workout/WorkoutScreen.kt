@@ -94,6 +94,9 @@ import app.liftbook.ui.components.rememberPrefetchingListState
 import app.liftbook.ui.components.screenContentPadding
 import app.liftbook.ui.nav.NavBarHeight
 import app.liftbook.ui.nav.NavBarMargin
+import app.liftbook.ui.programs.NewProgramSheet
+import app.liftbook.ui.programs.dayLetter
+import app.liftbook.ui.programs.programsViewModel
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
 import app.liftbook.ui.transfer.MenuAction
@@ -103,6 +106,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val MenuItems = listOf(
+    MenuAction.Programs to R.string.programs,
     MenuAction.ExportAi to R.string.menu_export_ai,
     MenuAction.Import to R.string.menu_import,
     MenuAction.Export to R.string.menu_export,
@@ -128,13 +132,28 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
     }
 
     // Cold start counts as done only when today's exercises are on screen.
-    val today by vm.page(pages.last()).collectAsStateWithLifecycle()
+    val today by vm.page(pages[state.todayIndex]).collectAsStateWithLifecycle()
     ReportDrawnWhen { today != null }
 
-    val pagerState = rememberPagerState(initialPage = pages.lastIndex) { pages.size }
+    // One page past the last day adds days and programs.
+    val pagerState = rememberPagerState(initialPage = state.todayIndex) { pages.size + 1 }
     val scope = rememberCoroutineScope()
-    val toToday: () -> Unit = { scope.launch { pagerState.animateScrollToPage(pages.lastIndex) } }
-    LaunchedEffect(todayRequests) { if (todayRequests > 0) pagerState.animateScrollToPage(pages.lastIndex) }
+    val toToday: () -> Unit = { scope.launch { pagerState.animateScrollToPage(state.todayIndex) } }
+    LaunchedEffect(todayRequests) { if (todayRequests > 0) pagerState.animateScrollToPage(state.todayIndex) }
+    // A day just added, or a program just made, opens on its own plan once the pages include it.
+    var goTo by remember { mutableStateOf<GoTo?>(null) }
+    LaunchedEffect(goTo, pages) {
+        val index = when (val g = goTo) {
+            is GoTo.Day -> pages.indexOfFirst { it is WorkoutPage.Planned && it.dayId == g.id }
+            GoTo.Today -> state.todayIndex
+            null -> -1
+        }
+        if (index >= 0) {
+            goTo = null
+            // Outside this effect: the pages often update again and would cancel the scroll.
+            scope.launch { pagerState.animateScrollToPage(index) }
+        }
+    }
 
     var editing by rememberSaveable { mutableStateOf(false) }
     var overlay by remember { mutableStateOf<EditOverlay?>(null) }
@@ -181,7 +200,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
-            key = { pages[it].let { p -> "${p.date}-${p.position}" } },
+            key = { pages.getOrNull(it)?.pagerKey ?: "end" },
             // Composing a whole page takes about two frames. Neighbours are kept composed, and a
             // page that enters mid-swipe stays an empty shell until the pager is at rest, so the
             // expensive frame never lands inside an animation.
@@ -192,7 +211,9 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
             modifier = Modifier.fillMaxSize().backdropSource(LocalBackdrop.current),
         ) { index ->
             var ready by remember { mutableStateOf(index == pagerState.currentPage) }
-            if (editing && index == pagerState.currentPage) {
+            if (index == pages.size) {
+                ProgramEndPage(onDay = { goTo = GoTo.Day(it) }, onProgram = { goTo = GoTo.Today }, onPrograms = { onMenu(MenuAction.Programs) })
+            } else if (editing && index == pagerState.currentPage) {
                 EditPageContent(vm, pages[index]) { overlay = it }
             } else if (ready) {
                 WorkoutPageContent(vm, pages[index], current = index == pagerState.currentPage, onInfo = { infoKey = it })
@@ -205,6 +226,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
         }
 
         val current = pages[pagerState.currentPage.coerceIn(pages.indices)]
+        val atEnd = pagerState.currentPage == pages.size
         GlassHeader(
             backdrop = LocalBackdrop.current,
             endPadding = Dimens.Gutter,
@@ -230,6 +252,15 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                 HeaderIconButton(LiftbookIcons.Check, stringResource(R.string.done), LiftbookColors.Text) { editing = false }
                 return@GlassHeader
             }
+            if (atEnd) {
+                Text(
+                    text = stringResource(R.string.programs),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LiftbookColors.TextSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                return@GlassHeader
+            }
             Text(
                 text = headerDate.format(current.date),
                 style = MaterialTheme.typography.bodyMedium,
@@ -241,8 +272,12 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                 DayDots(
                     dots = dots,
                     days = state.days,
-                    // Only a plan can change its day; a stored workout keeps the one it was done as.
-                    onPick = if (current is WorkoutPage.Planned) vm::pickDay else null,
+                    // Jumps to that day: its plan when it's still open, else where it was last done.
+                    onPick = { day ->
+                        val index = pages.indexOfFirst { it is WorkoutPage.Planned && it.dayId == day }.takeIf { it >= 0 }
+                            ?: pages.indexOfLast { it is WorkoutPage.Saved && it.dayId == day }.takeIf { it >= 0 }
+                        if (index != null) scope.launch { pagerState.animateScrollToPage(index) }
+                    },
                 )
             }
             Spacer(Modifier.weight(1f))
@@ -374,6 +409,16 @@ private fun WorkoutPageContent(
         contentPadding = screenContentPadding(),
     ) {
         if (ui == null) return@LazyColumn
+        if (exercises.isEmpty() && drop.index == null) {
+            item(key = "empty", contentType = 2) {
+                Text(
+                    stringResource(R.string.empty_day),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = LiftbookColors.TextSecondary,
+                    modifier = Modifier.padding(horizontal = Dimens.Inset, vertical = 16.dp),
+                )
+            }
+        }
         exercises.forEachIndexed { i, ex ->
             if (drop.index == i) dropGap()
             item(key = ex.key, contentType = 0) {
@@ -414,10 +459,40 @@ private fun WorkoutPageContent(
     }
 }
 
-/**
- * One dot per program day: full when done this round, larger for the page's own day. On a plan,
- * tapping them lets today's workout be any day, since the order doesn't matter.
- */
+private sealed interface GoTo {
+    data class Day(val id: Long) : GoTo
+    data object Today : GoTo
+}
+
+/** Past the last day: add a day to the active program, start a new one, or manage them all. */
+@Composable
+private fun ProgramEndPage(onDay: (Long) -> Unit, onProgram: () -> Unit, onPrograms: () -> Unit) {
+    val programs = programsViewModel()
+    val list by programs.programs.collectAsStateWithLifecycle()
+    val active = list.firstOrNull { it.active }
+    var naming by remember { mutableStateOf(false) }
+    val dayName = stringResource(R.string.day_name)
+    Column(
+        Modifier.fillMaxSize().padding(screenContentPadding()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        active?.let {
+            Text(
+                it.name,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = Dimens.Inset, top = 8.dp, bottom = 8.dp),
+            )
+            SheetButton(stringResource(R.string.add_day), primary = false) {
+                programs.addDay(it.id, { i -> dayName.format(dayLetter(i)) }, onDay)
+            }
+        }
+        SheetButton(stringResource(R.string.new_program), primary = false) { naming = true }
+        SheetButton(stringResource(R.string.programs), primary = false, onClick = onPrograms)
+    }
+    if (naming) NewProgramSheet(programs, list, onDone = { naming = false }, onCreated = onProgram)
+}
+
+/** One dot per program day: full when done this round, larger for the page's own day. Tapping picks a day to go to. */
 @Composable
 private fun DayDots(dots: RoundDotsUi, days: List<DayUi>, onPick: ((Long) -> Unit)?) {
     val total = dots.done.size

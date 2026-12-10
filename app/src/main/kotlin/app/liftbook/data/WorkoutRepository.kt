@@ -16,7 +16,6 @@ import app.liftbook.data.seed.Seeder
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -34,7 +33,8 @@ sealed interface WorkoutPage {
 
     data class Saved(val workoutId: Long, override val date: LocalDate, override val position: Int, val dayId: Long?) : WorkoutPage
 
-    data class Planned(override val date: LocalDate, override val position: Int) : WorkoutPage
+    /** One open program day, before anything is logged; [dayId] is null only for a program with no days. */
+    data class Planned(override val date: LocalDate, override val position: Int, val dayId: Long?) : WorkoutPage
 }
 
 /** An exercise on a page, from the workout's copy or, for a planned page, from the template. */
@@ -74,42 +74,29 @@ class WorkoutRepository(
     private val dao get() = db.workoutDao()
     private val materializing = Mutex()
 
-    /** Stored workouts in date order, plus today's plan when nothing is stored for today. */
+    /**
+     * Stored workouts in date order, then a plan for every program day still open this round, in
+     * program order, so any of them can be done next. A day already stored today isn't planned again.
+     */
     fun pages(today: () -> LocalDate): Flow<List<WorkoutPage>> =
-        dao.workouts().onStart { seeder.ensureSeeded() }.map { workouts ->
+        combine(dao.workouts(), db.programDao().activeDayIds(), dao.doneWorkouts()) { workouts, days, done ->
             val pages: MutableList<WorkoutPage> =
                 workouts.mapTo(ArrayList()) { WorkoutPage.Saved(it.id, it.date, it.position, it.dayId) }
             val day = today()
-            if (workouts.none { it.date == day }) pages += WorkoutPage.Planned(day, 0)
+            val stored = workouts.filter { it.date == day }
+            val round = openRound(days, done.map { it.dayId })
+            val open = days.filter { it !in round && stored.none { w -> w.dayId == it } }
+            if (days.isEmpty()) pages += WorkoutPage.Planned(day, stored.size, null)
+            open.mapTo(pages) { WorkoutPage.Planned(day, stored.size, it) }
             pages
-        }
+        }.onStart { seeder.ensureSeeded() }
 
     fun doneWorkouts(): Flow<List<DoneWorkout>> = dao.doneWorkouts()
 
     fun activeDays(): Flow<List<ProgramDayEntity>> = db.programDao().activeDays().onStart { seeder.ensureSeeded() }
 
-    /** A day picked for today's plan instead of the default; it lasts until that workout is stored. */
-    private val picked = MutableStateFlow<Long?>(null)
-
-    fun pickDay(dayId: Long) {
-        picked.value = dayId
-    }
-
-    /**
-     * The program day for the next workout: the picked one, or else the first day not done yet
-     * this round, so A, B and C can be done in any order and on any weekdays.
-     */
-    fun plannedDayId(): Flow<Long?> =
-        combine(db.programDao().activeDayIds(), dao.doneWorkouts(), picked) { days, done, pick ->
-            pick?.takeIf { it in days } ?: nextDay(days, done.map { it.dayId })
-        }
-            .onStart { seeder.ensureSeeded() }
-            .distinctUntilChanged()
-
-    private suspend fun plannedDayIdNow(): Long? {
-        val days = db.programDao().activeDayIdsNow()
-        return picked.value?.takeIf { it in days } ?: nextDay(days, dao.doneDayIdsNow())
-    }
+    /** The workout a planned page became, when a write already stored it. */
+    private suspend fun storedFor(page: WorkoutPage.Planned): Long? = dao.workoutFor(page.date, page.dayId)
 
     fun page(page: WorkoutPage): Flow<PageData> {
         val exercises: Flow<List<PageExercise>>
@@ -129,9 +116,8 @@ class WorkoutRepository(
                 feel = dao.feel(page.workoutId)
             }
             is WorkoutPage.Planned -> {
-                exercises = plannedDayId().flatMapLatest { id ->
-                    if (id == null) flowOf(emptyList()) else db.programDao().dayExercises(id)
-                }.map { rows ->
+                val id = page.dayId
+                exercises = (if (id == null) flowOf(emptyList()) else db.programDao().dayExercises(id)).map { rows ->
                     rows.map {
                         PageExercise(
                             null, it.exerciseId, it.name, it.primaryMuscles, it.secondaryMuscles, it.equipment, it.incrementGrams,
@@ -162,16 +148,14 @@ class WorkoutRepository(
             is WorkoutPage.Planned -> materializing.withLock {
                 db.withWriteTransaction {
                     // A write queued behind the one that created it still holds the planned page.
-                    dao.workoutAt(page.date, page.position)?.let { return@withWriteTransaction it to dao.exerciseIds(it) }
-                    createFromTemplate(page.date, exercises)
+                    storedFor(page)?.let { return@withWriteTransaction it to dao.exerciseIds(it) }
+                    createFromTemplate(page.date, page.dayId, exercises)
                 }
             }
         }
 
-    private suspend fun createFromTemplate(date: LocalDate, exercises: List<PageExercise>): Pair<Long, List<Long>> {
-        val dayId = plannedDayIdNow()
+    private suspend fun createFromTemplate(date: LocalDate, dayId: Long?, exercises: List<PageExercise>): Pair<Long, List<Long>> {
         val workoutId = dao.insertWorkout(WorkoutEntity(date = date, dayId = dayId, position = dao.countOn(date)))
-        picked.value = null
         val ids = exercises.map {
             dao.insertExercise(
                 WorkoutExerciseEntity(
@@ -204,7 +188,7 @@ class WorkoutRepository(
     suspend fun todayWorkoutId(today: LocalDate): Long {
         val count = dao.countOn(today)
         if (count > 0) dao.workoutAt(today, count - 1)?.let { return it }
-        val planned = WorkoutPage.Planned(today, 0)
+        val planned = WorkoutPage.Planned(today, 0, nextDay(db.programDao().activeDayIdsNow(), dao.doneDayIdsNow()))
         return materialize(planned, page(planned).first().exercises).first
     }
 
@@ -252,8 +236,11 @@ class WorkoutRepository(
                 var workoutRows: List<WorkoutExerciseEntity>? = null
                 var logs: List<SetLogEntity>? = null
                 if (page is WorkoutPage.Saved || scope == EditScope.ThisWorkout) {
-                    val existing = (page as? WorkoutPage.Saved)?.workoutId ?: dao.workoutAt(page.date, page.position)
-                    val id = existing ?: createFromTemplate(page.date, exercises).first.also { created = true }
+                    val existing = when (page) {
+                        is WorkoutPage.Saved -> page.workoutId
+                        is WorkoutPage.Planned -> storedFor(page)
+                    }
+                    val id = existing ?: createFromTemplate(page.date, (page as WorkoutPage.Planned).dayId, exercises).first.also { created = true }
                     workoutId = id
                     val rows = dao.workoutRows(id)
                     val oldLogs = dao.workoutLogs(id)
@@ -277,7 +264,10 @@ class WorkoutRepository(
                 var dayRows: List<ProgramExerciseEntity>? = null
                 if (scope == EditScope.Following) {
                     val programDao = db.programDao()
-                    val id = (page as? WorkoutPage.Saved)?.let { dao.workout(it.workoutId)?.dayId } ?: plannedDayIdNow()
+                    val id = when (page) {
+                        is WorkoutPage.Saved -> dao.workout(page.workoutId)?.dayId
+                        is WorkoutPage.Planned -> page.dayId
+                    }
                     val rows = id?.let { programDao.dayRows(it) }.orEmpty()
                     val mapped = edit.mappedTo(exercises.map { it.exerciseId }, rows.map { it.exerciseId })
                     if (id != null && mapped != null) {

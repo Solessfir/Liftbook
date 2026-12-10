@@ -102,8 +102,8 @@ data class WorkoutUiState(
     val days: List<DayUi> = emptyList(),
     /** Header dots for each page, aligned with [pages]. */
     val dots: List<RoundDotsUi> = emptyList(),
-    /** Days done in the round today's plan belongs to, so the picker can mark them. */
-    val plannedDayId: Long? = null,
+    /** The page the pager opens on: today's stored workout, else the first open day. */
+    val todayIndex: Int = 0,
 )
 
 @Immutable
@@ -117,7 +117,7 @@ class UndoEvent(val kind: Kind, val exerciseName: String, internal val undo: sus
 /** Values typed or swiped on a set that isn't logged yet. */
 private data class Draft(val weightGrams: Int?, val reps: Int?)
 
-private data class DraftKey(val date: LocalDate, val workoutPosition: Int, val exercisePosition: Int, val set: Int)
+private data class DraftKey(val date: LocalDate, val workoutPosition: Int, val dayId: Long?, val exercisePosition: Int, val set: Int)
 
 class WorkoutViewModel(
     private val repository: WorkoutRepository,
@@ -137,8 +137,7 @@ class WorkoutViewModel(
             repository.pages { LocalDate.now() },
             repository.doneWorkouts(),
             repository.activeDays(),
-            repository.plannedDayId(),
-        ) { pages, done, days, planned ->
+        ) { pages, done, days ->
             val doneIds = done.mapTo(HashSet()) { it.id }
             val dayIds = days.map { it.id }
             val dots = roundDots(
@@ -146,7 +145,7 @@ class WorkoutViewModel(
                 pages.map { page ->
                     when (page) {
                         is WorkoutPage.Saved -> page.dayId to (page.workoutId in doneIds)
-                        is WorkoutPage.Planned -> planned to false
+                        is WorkoutPage.Planned -> page.dayId to false
                     }
                 },
             )
@@ -156,11 +155,12 @@ class WorkoutViewModel(
                 pages = pages,
                 days = days.map { DayUi(it.id, it.name) },
                 dots = dots,
-                plannedDayId = planned,
+                todayIndex = pages.indexOfLast { it is WorkoutPage.Saved && it.date == LocalDate.now() }
+                    .takeIf { it >= 0 }
+                    ?: pages.indexOfFirst { it is WorkoutPage.Planned }.takeIf { it >= 0 }
+                    ?: pages.lastIndex,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
-
-    fun pickDay(dayId: Long) = repository.pickDay(dayId)
 
     private val focus = transfer.activeFocus(Instant.now())
         .map { rows -> rows.associateBy { it.exerciseId } }
@@ -387,10 +387,23 @@ class WorkoutViewModel(
 private val WorkoutPage.cacheKey: String
     get() = when (this) {
         is WorkoutPage.Saved -> "s$workoutId"
-        is WorkoutPage.Planned -> "p$date"
+        is WorkoutPage.Planned -> "p$date-$dayId"
     }
 
-private fun WorkoutPage.draftKey(exercise: Int, set: Int) = DraftKey(date, position, exercise, set)
+/** Survives a plan becoming a stored workout, so the page isn't rebuilt on the first ✓. */
+internal val WorkoutPage.pagerKey: String
+    get() = when (this) {
+        is WorkoutPage.Saved -> "$date-$position-$dayId"
+        is WorkoutPage.Planned -> "$date-$position-$dayId"
+    }
+
+private val WorkoutPage.dayId: Long?
+    get() = when (this) {
+        is WorkoutPage.Saved -> dayId
+        is WorkoutPage.Planned -> dayId
+    }
+
+private fun WorkoutPage.draftKey(exercise: Int, set: Int) = DraftKey(date, position, dayId, exercise, set)
 
 internal fun PageExercise.target(): String {
     val reps = if (repMin == repMax) "$repMin" else "$repMin–$repMax"
