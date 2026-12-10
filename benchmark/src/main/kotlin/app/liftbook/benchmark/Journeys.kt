@@ -3,6 +3,7 @@ package app.liftbook.benchmark
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 
 /** The benchmark build of the app installs under its own id, separate from the real app's data. */
@@ -30,11 +31,29 @@ fun MacrobenchmarkScope.flingExercises() {
     device.waitForIdle()
 }
 
-/** Expands and collapses the first rows of today's workout. */
+/**
+ * Taps the [index]th row header. Rows shift while others expand or the list settles, so a node
+ * read a moment earlier can go stale; look it up again and retry.
+ */
+private fun MacrobenchmarkScope.clickHeader(index: Int): Boolean {
+    device.wait(Until.hasObject(By.res("exercise_header")), TIMEOUT)
+    repeat(5) {
+        try {
+            val header = device.findObjects(By.res("exercise_header")).getOrNull(index) ?: return false
+            header.click()
+            return true
+        } catch (_: StaleObjectException) {
+            device.waitForIdle()
+        }
+    }
+    return false
+}
+
+/** Expands and collapses the first rows of today's workout, whichever day of the program it is. */
 fun MacrobenchmarkScope.expandRows() {
     repeat(2) {
-        for (name in listOf("Barbell Squat", "Bench Press", "Chest-Supported Row")) {
-            device.findObject(By.text(name)).click()
+        for (i in 0 until 3) {
+            if (!clickHeader(i)) break
             device.waitForIdle()
         }
     }
@@ -42,15 +61,27 @@ fun MacrobenchmarkScope.expandRows() {
 
 /** Opens the first exercise and swipes its first weight chip up and back down by the same amount. */
 fun MacrobenchmarkScope.swipeValues() {
-    // The row may be expanded or collapsed from an earlier iteration; a tap toggles it.
-    repeat(2) {
+    // The page may still be settling from a swipe, and the row may be open or closed from an earlier
+    // iteration: a tap toggles it, so keep tapping until a chip shows.
+    device.waitForIdle()
+    repeat(3) {
         if (!device.hasObject(By.res("weight_chip"))) {
-            device.wait(Until.hasObject(By.text("Barbell Squat")), TIMEOUT)
-            device.findObject(By.text("Barbell Squat")).click()
+            clickHeader(0)
             device.wait(Until.hasObject(By.res("weight_chip")), TIMEOUT)
         }
     }
-    val chip = device.findObject(By.res("weight_chip")).visibleCenter
+    device.waitForIdle()
+    // The list may still be settling from the expand; a node read mid-recomposition goes stale.
+    val chip = run {
+        repeat(5) {
+            try {
+                return@run device.findObject(By.res("weight_chip")).visibleCenter
+            } catch (_: StaleObjectException) {
+                device.waitForIdle()
+            }
+        }
+        device.findObject(By.res("weight_chip")).visibleCenter
+    }
     val distance = device.displayWidth / 3
     repeat(2) {
         device.swipe(chip.x, chip.y, chip.x + distance, chip.y, 60)
@@ -74,6 +105,10 @@ fun MacrobenchmarkScope.swipePages() {
         device.swipe(right, y, left, y, 20)
         device.waitForIdle()
     }
+    // Back swipes stop at the oldest workout, so the forward ones can overshoot today; holding the
+    // header jumps back to it.
+    device.findObject(By.res("workout_header")).longClick()
+    device.waitForIdle()
     // A page fills in once the pager is at rest.
     device.wait(Until.hasObject(By.res("exercise_row")), TIMEOUT)
 }

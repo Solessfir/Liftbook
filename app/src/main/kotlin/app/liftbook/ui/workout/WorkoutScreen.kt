@@ -2,11 +2,10 @@ package app.liftbook.ui.workout
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,25 +46,34 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -102,8 +110,12 @@ import app.liftbook.ui.theme.LiftbookColors
 import app.liftbook.ui.transfer.MenuAction
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private val MenuItems = listOf(
     MenuAction.Programs to R.string.programs,
@@ -138,7 +150,10 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
     // One page past the last day adds days and programs.
     val pagerState = rememberPagerState(initialPage = state.todayIndex) { pages.size + 1 }
     val scope = rememberCoroutineScope()
-    val toToday: () -> Unit = { scope.launch { pagerState.animateScrollToPage(state.todayIndex) } }
+    // Read when pressed: today's page moves once its workout is stored, and the header's gesture
+    // handler outlives recompositions.
+    val todayIndex by rememberUpdatedState(state.todayIndex)
+    val toToday: () -> Unit = { scope.launch { pagerState.animateScrollToPage(todayIndex) } }
     LaunchedEffect(todayRequests) { if (todayRequests > 0) pagerState.animateScrollToPage(state.todayIndex) }
     // A day just added, or a program just made, opens on its own plan once the pages include it.
     var goTo by remember { mutableStateOf<GoTo?>(null) }
@@ -216,7 +231,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
             } else if (editing && index == pagerState.currentPage) {
                 EditPageContent(vm, pages[index]) { overlay = it }
             } else if (ready) {
-                WorkoutPageContent(vm, pages[index], current = index == pagerState.currentPage, onInfo = { infoKey = it })
+                WorkoutPageContent(vm, pages[index], current = index == pagerState.currentPage, pagerMoving = { pagerState.isScrollInProgress }, onInfo = { infoKey = it })
             } else {
                 LaunchedEffect(Unit) {
                     snapshotFlow { pagerState.isScrollInProgress }.first { !it }
@@ -376,6 +391,7 @@ private fun WorkoutPageContent(
     vm: WorkoutViewModel,
     page: WorkoutPage,
     current: Boolean,
+    pagerMoving: () -> Boolean,
     onInfo: (key: String) -> Unit,
 ) {
     val fresh by vm.page(page).collectAsStateWithLifecycle()
@@ -400,10 +416,19 @@ private fun WorkoutPageContent(
         }
     }
 
+    // Warming waits while anything moves under a finger: a frame spent warming then would show as a stutter.
+    var touching by remember { mutableStateOf(false) }
+    val warmer = remember(listState) { BodyWarmer { !touching && !listState.isScrollInProgress && !pagerMoving() } }
+    CompositionLocalProvider(LocalBodyWarmer provides warmer.takeIf { current }) {
     LazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) touching = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+                }
+            }
             .then(drop.modifier)
             .testTag("workout_list"),
         contentPadding = screenContentPadding(),
@@ -465,6 +490,7 @@ private fun WorkoutPageContent(
             }
         }
         if ((drop.index ?: -1) >= exercises.size) dropGap()
+    }
     }
 }
 
@@ -643,14 +669,63 @@ internal fun MuscleLine(exercise: ExerciseUi) {
     }
 }
 
-internal fun expandEnter() = expandVertically() + fadeIn()
+/**
+ * Builds rows' bodies ahead of a tap, one row per frame while the list is at rest, so expanding
+ * only animates a height instead of composing and measuring every set in the tap's first frame.
+ */
+@Stable
+internal class BodyWarmer(private val idle: () -> Boolean) {
+    private val turn = Mutex()
 
-internal fun expandExit() = shrinkVertically() + fadeOut()
+    suspend fun await() = turn.withLock {
+        snapshotFlow { idle() }.first { it }
+        // Two frames: the body this caller warms composes in the first, the next caller's in the second.
+        withFrameNanos {}
+        withFrameNanos {}
+    }
+}
 
+internal val LocalBodyWarmer = staticCompositionLocalOf<BodyWarmer?> { null }
+
+/** Expanding body that stays composed and measured while collapsed once warmed, so opening it is cheap. */
 @Composable
 internal fun ExpandBody(visible: Boolean, content: @Composable () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = expandEnter(), exit = expandExit()) { content() }
+    val warmer = LocalBodyWarmer.current
+    var warm by remember { mutableStateOf(false) }
+    if (warmer != null) {
+        LaunchedEffect(warmer) {
+            delay(WarmDelayMs)
+            warmer.await()
+            warm = true
+        }
+    }
+    // A page fills with every row collapsed and cold; until one is opened or warmed it costs nothing.
+    var used by remember { mutableStateOf(false) }
+    if (visible) used = true
+    if (!used && !warm) return
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(visible) {
+        progress.animateTo(if (visible) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.001f))
+    }
+    Layout(
+        content = content,
+        modifier = Modifier
+            .clipToBounds()
+            .graphicsLayer { alpha = progress.value },
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
+        val width = placeables.maxOfOrNull { it.width } ?: 0
+        val full = placeables.maxOfOrNull { it.height } ?: 0
+        val p = progress.value
+        val height = (full * p).roundToInt()
+        // Revealed from the bottom up, like expandVertically's default. Unplaced, a collapsed body
+        // takes no input and stays out of the accessibility tree.
+        layout(width, height) { if (p > 0f) placeables.forEach { it.place(0, height - full) } }
+    }
 }
+
+/** Long enough that paging through workouts never warms the pages only passed through. */
+private const val WarmDelayMs = 1_000L
 
 internal fun Modifier.headerHeight() = heightIn(min = 68.dp)
 

@@ -114,7 +114,8 @@ internal fun ExerciseItem(
                         onInfo()
                     },
                 )
-                .padding(start = Dimens.Inset, end = Dimens.Inset - 10.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = Dimens.Inset, end = Dimens.Inset - 10.dp, top = 10.dp, bottom = 10.dp)
+                .testTag("exercise_header"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             EquipmentIcon(exercise.equipment)
