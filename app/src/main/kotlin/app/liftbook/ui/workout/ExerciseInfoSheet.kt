@@ -123,6 +123,19 @@ internal fun ExerciseInfoSheet(exercise: ExerciseUi, onSwap: () -> Unit, onDismi
                 .fillMaxWidth()
                 .height(48.dp)
                 .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClick = onSwap)
+                .padding(horizontal = Dimens.Inset),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(LiftbookIcons.Swap, contentDescription = null, tint = LiftbookColors.TextSecondary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.swap_title), style = MaterialTheme.typography.bodyLarge, color = LiftbookColors.TextSecondary)
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .clickable(role = Role.Button) { openHowTo(context, exercise.howToUrl) }
                 .padding(horizontal = Dimens.Inset),
             verticalAlignment = Alignment.CenterVertically,
@@ -136,19 +149,6 @@ internal fun ExerciseInfoSheet(exercise: ExerciseUi, onSwap: () -> Unit, onDismi
                 modifier = Modifier.weight(1f),
             )
             Icon(LiftbookIcons.External, contentDescription = null, tint = LiftbookColors.TextSecondary, modifier = Modifier.size(16.dp))
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button, onClick = onSwap)
-                .padding(horizontal = Dimens.Inset),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(LiftbookIcons.Swap, contentDescription = null, tint = LiftbookColors.TextSecondary, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.swap_title), style = MaterialTheme.typography.bodyLarge, color = LiftbookColors.TextSecondary)
         }
     }
 }
