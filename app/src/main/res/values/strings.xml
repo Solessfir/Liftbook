@@ -210,7 +210,7 @@
     <string name="today">Today</string>
     <string name="programs">Programs</string>
     <string name="new_program">New program</string>
-    <string name="add_day">Add day</string>
+    <string name="add_day">Add workout</string>
     <string name="day_name">Workout %1$s</string>
     <string name="program_default">Program %1$d</string>
     <string name="copy_program">Copy %1$s</string>
@@ -221,9 +221,9 @@
     <string name="use_program">Use</string>
     <string name="active_program">Active</string>
     <string name="deleted">%1$s deleted</string>
-    <string name="empty_day">Empty day. Hold an exercise in Exercises and drop it here.</string>
+    <string name="empty_day">Empty workout. Hold an exercise in Exercises and drop it here.</string>
     <string name="create">Create</string>
-    <string name="rename_day">Rename day</string>
+    <string name="rename_day">Rename workout</string>
     <string name="rename_program">Rename program</string>
     <plurals name="exercise_count">
         <item quantity="one">%1$d exercise</item>
