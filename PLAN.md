@@ -54,7 +54,8 @@ Takeaways for a personal app:
     Legs `#5e97d0`, Back `#c39553`, Shoulders `#906eb5`, Arms `#36ada1`, Chest `#ac5859`.
   - Intensity uses one hue at varying opacity (e.g. the visits calendar shaded by feel, with a low-high legend). Color is never the only cue: names and values are always shown as text.
   - **One check component**: a 24 px circle, outlined when open and filled near-white when done, inside a 44 px touch target. The same component marks a finished exercise.
-  - **Muscle dot**: an 8 px dot in the muscle-group color starts the line under the exercise name (before the muscle text or tags). No equipment icons: they repeat what the name already says.
+  - **Muscle dot**: an 8 px dot in the muscle-group color starts the line under the exercise name (before the muscle text or tags).
+  - **Equipment icon**: a white 24 dp line icon (barbell, dumbbell, EZ bar, machine, cable, bodyweight, kettlebell) leads each row in the workout and exercise lists, 12 dp before the name. Decorative for TalkBack, since the name already says it.
 - **Edge-to-edge** (mandatory for targetSdk 35+), **predictive back** enabled.
 - **Touch targets** >= 48dp. Gym use means sweaty thumbs, one hand, phone on a bench: primary actions in the lower half, large value chips that can be swiped or tapped.
 - **Floating navigation bar** (M3 Expressive floating toolbar, hides on scroll down, returns on scroll up) with 3 icon-only destinations (names as content descriptions): *Workout*, *Stats*, *Exercises*. Everything else (edit program, export for AI, import, Markdown export, settings) lives in the header's overflow menu.

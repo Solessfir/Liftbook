@@ -50,6 +50,7 @@ data class LibraryRow(
     val name: String,
     val primaryMuscles: List<Muscle>,
     val rating: Int,
+    val equipment: Equipment,
     val inProgram: Boolean,
 )
 
@@ -91,7 +92,7 @@ interface ExerciseDao {
 
     @Query(
         """
-        SELECT e.id, e.name, e.primaryMuscles, e.rating,
+        SELECT e.id, e.name, e.primaryMuscles, e.rating, e.equipment,
                EXISTS(
                    SELECT 1 FROM program_exercise pe
                    JOIN program_day d ON d.id = pe.dayId

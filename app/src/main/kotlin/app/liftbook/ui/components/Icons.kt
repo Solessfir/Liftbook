@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import app.liftbook.data.model.Equipment
 
 /** The app's few line icons, drawn on a 24 dp grid. Avoids pulling in an icon library. */
 object LiftbookIcons {
@@ -25,6 +26,22 @@ object LiftbookIcons {
             "M12 10.2a1.8 1.8 0 1 1 0 3.6a1.8 1.8 0 1 1 0-3.6z" +
             "M12 17.2a1.8 1.8 0 1 1 0 3.6a1.8 1.8 0 1 1 0-3.6z",
     )
+
+    private val equipment = mapOf(
+        Equipment.Barbell to stroke("Barbell", "M2 12h20M5 7.5v9M8 9v6M19 7.5v9M16 9v6", width = 1.8f),
+        Equipment.Dumbbell to stroke("Dumbbell", "M7 12h10M7 8.5v7M4.5 10v4M17 8.5v7M19.5 10v4", width = 1.8f),
+        Equipment.EzBar to stroke("EzBar", "M2 12h4.5l1.5-1.8 1.5 1.8h5l1.5-1.8 1.5 1.8H22M4 8.5v7M20 8.5v7", width = 1.8f),
+        Equipment.Machine to stroke("Machine", "M5 3v18M19 3v18M8 14h8M8 17h8M8 20h8M12 3v11M5 3h14", width = 1.8f),
+        Equipment.Cable to stroke("Cable", "M10 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 7v8M8.5 19.5l3.5-4.5 3.5 4.5z", width = 1.8f),
+        Equipment.Bodyweight to stroke(
+            "Bodyweight",
+            "M10.5 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M12 8v6M7.5 10.5l4.5-1.5 4.5 1.5M9.5 21l2.5-7 2.5 7",
+            width = 1.8f,
+        ),
+        Equipment.Kettlebell to stroke("Kettlebell", "M7 15a5 5 0 1 0 10 0a5 5 0 1 0-10 0M9.5 10.7V8a2.5 2.5 0 0 1 5 0v2.7", width = 1.8f),
+    )
+
+    fun of(equipment: Equipment): ImageVector = this.equipment.getValue(equipment)
 
     private fun stroke(name: String, path: String, width: Float = 2.2f) = ImageVector.Builder(
         name = name,

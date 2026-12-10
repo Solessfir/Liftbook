@@ -1,5 +1,6 @@
 package app.liftbook.ui.workout
 
+import app.liftbook.ui.components.EquipmentIcon
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -121,6 +122,7 @@ internal fun ExerciseItem(
                 .padding(start = Dimens.Inset, end = Dimens.Inset - 10.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            EquipmentIcon(exercise.equipment)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

@@ -1,5 +1,6 @@
 package app.liftbook.ui.exercises
 
+import app.liftbook.data.model.Equipment
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,6 +19,7 @@ data class LibraryItem(
     val muscles: String,
     val group: MuscleGroup,
     val rating: Int,
+    val equipment: Equipment,
 )
 
 @Immutable
@@ -30,7 +32,7 @@ class ExercisesViewModel(repository: ProgramRepository) : ViewModel() {
     val state: StateFlow<ExercisesUiState> = repository.library()
         .map { rows ->
             val items = rows.map {
-                LibraryItem(it.id, it.name, it.primaryMuscles.displayText(), it.primaryMuscles.first().group, it.rating) to it.inProgram
+                LibraryItem(it.id, it.name, it.primaryMuscles.displayText(), it.primaryMuscles.first().group, it.rating, it.equipment) to it.inProgram
             }
             ExercisesUiState(
                 inProgram = items.filter { it.second }.map { it.first },

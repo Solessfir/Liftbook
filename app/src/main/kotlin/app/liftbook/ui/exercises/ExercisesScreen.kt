@@ -1,5 +1,6 @@
 package app.liftbook.ui.exercises
 
+import app.liftbook.ui.components.EquipmentIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -119,6 +120,7 @@ private fun LibraryRowItem(item: LibraryItem, onClick: () -> Unit) {
             .padding(horizontal = Dimens.Inset, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        EquipmentIcon(item.equipment)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
