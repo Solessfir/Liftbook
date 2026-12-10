@@ -72,8 +72,9 @@ class ExerciseDrag {
 
     internal fun release() {
         val dropped = item ?: return
-        item = null
+        // While still carried: the target works out its slot from the carried item.
         onDrop?.invoke(dropped)
+        item = null
     }
 }
 

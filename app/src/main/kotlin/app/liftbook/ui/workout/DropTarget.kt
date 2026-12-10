@@ -44,7 +44,8 @@ internal class DropTarget(
     /** Insert before this exercise index (the list size appends); null when nothing is carried here. */
     val index: Int? by derivedStateOf {
         if (!active() || drag.item == null) return@derivedStateOf null
-        val y = drag.position.y - top
+        // Item offsets start below the list's top padding (the header area).
+        val y = drag.position.y - top + list.layoutInfo.viewportStartOffset
         val ordinal = keys().withIndex().associate { (i, k) -> k to i }
         val items = list.layoutInfo.visibleItemsInfo
         val gap = items.firstOrNull { it.key == GapKey }
