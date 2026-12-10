@@ -214,12 +214,18 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                 return@GlassHeader
             }
             Text(
-                // Counts every stored workout, so it reads the same whichever weekday a training week starts.
-                text = stringResource(R.string.header_date, headerDate.format(current.date), pagerState.currentPage + 1),
+                text = headerDate.format(current.date),
                 style = MaterialTheme.typography.bodyMedium,
                 // Brighter when looking at another day than today.
                 color = if (current.date == state.today) LiftbookColors.TextSecondary else LiftbookColors.Text,
             )
+            Spacer(Modifier.width(10.dp))
+            val done = remember(state.doneDates) { state.doneDates.toSet() }
+            val doneBefore = remember(pages, done, pagerState.currentPage) {
+                pages.take(pagerState.currentPage).count { it is WorkoutPage.Saved && it.date in done }
+            }
+            val currentDone = current is WorkoutPage.Saved && current.date in done
+            RoundDots(filled = roundFilled(doneBefore, currentDone, state.dayCount), total = state.dayCount)
             Spacer(Modifier.weight(1f))
             Box {
                 var menu by remember { mutableStateOf(false) }
@@ -351,6 +357,32 @@ private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage, onInfo: 
                 onAdd = { set -> vm.addSet(page, ex.position, set) },
                 onRemove = { set -> vm.removeSet(page, ex.position, set, ex.name) },
             )
+        }
+    }
+}
+
+/**
+ * Dots for one round of the program's days, independent of weekdays. A finished round shows full
+ * on its last workout, and the next workout starts an empty round.
+ */
+internal fun roundFilled(doneBefore: Int, currentDone: Boolean, days: Int): Int =
+    if (currentDone) doneBefore % days + 1 else doneBefore % days
+
+@Composable
+private fun RoundDots(filled: Int, total: Int) {
+    val description = stringResource(R.string.round_dots, filled, total)
+    val on = LiftbookColors.Mark
+    val off = LiftbookColors.TextTertiary
+    Canvas(
+        Modifier
+            .size(width = (total * 6 + (total - 1) * 4).dp, height = 6.dp)
+            .semantics { contentDescription = description },
+    ) {
+        val r = size.height / 2
+        val step = size.height + 4.dp.toPx()
+        repeat(total) { i ->
+            val c = Offset(r + i * step, r)
+            if (i < filled) drawCircle(on, r, c) else drawCircle(off, r - 0.6.dp.toPx(), c, style = Stroke(1.2.dp.toPx()))
         }
     }
 }

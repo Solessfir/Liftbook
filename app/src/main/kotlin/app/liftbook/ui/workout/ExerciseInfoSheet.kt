@@ -1,11 +1,16 @@
 package app.liftbook.ui.workout
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -32,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import app.liftbook.R
+import app.liftbook.data.model.Muscle
 import app.liftbook.ui.components.BodySide
 import app.liftbook.ui.components.LiftbookIcons
 import app.liftbook.ui.components.MuscleMap
@@ -40,13 +46,33 @@ import app.liftbook.ui.displayText
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
 
+/** Official YouTube first, then ReVanced builds, as YouTube links open best in an app. */
+private val YouTubeApps = listOf("com.google.android.youtube", "anddea.youtube", "app.rvx.android.youtube", "app.revanced.android.youtube")
+
+private fun openHowTo(context: Context, url: String) {
+    val uri = url.toUri()
+    if (uri.host.orEmpty().let { it.endsWith("youtube.com") || it == "youtu.be" }) {
+        for (app in YouTubeApps) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(app))
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Not installed or disabled: try the next one.
+            }
+        }
+    }
+    CustomTabsIntent.Builder()
+        .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
+        .build()
+        .launchUrl(context, uri)
+}
+
 /** Long-press on an exercise: which muscles it works, its note, and the how-to video on request. */
 @Composable
 internal fun ExerciseInfoSheet(exercise: ExerciseUi, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val primary = exercise.primaryMuscles
     val secondary = exercise.secondaryMuscles
-    val color = LiftbookColors.muscle(exercise.group)
     BottomSheetOverlay(onDismiss) {
         SheetTitle(exercise.name)
         val mapLabel = buildString {
@@ -75,14 +101,8 @@ internal fun ExerciseInfoSheet(exercise: ExerciseUi, onDismiss: () -> Unit) {
             }
         }
         Column(Modifier.padding(horizontal = Dimens.Inset, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            LegendRow(stringResource(R.string.muscles_main), primary.displayText(), Modifier.background(color, CircleShape))
-            if (secondary.isNotEmpty()) {
-                LegendRow(
-                    stringResource(R.string.muscles_also),
-                    secondary.displayText(),
-                    Modifier.alpha(0.45f).background(LiftbookColors.muscle(secondary.first().group), CircleShape),
-                )
-            }
+            LegendRow(stringResource(R.string.muscles_main), primary, alpha = 1f)
+            if (secondary.isNotEmpty()) LegendRow(stringResource(R.string.muscles_also), secondary, alpha = 0.45f)
             exercise.note?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = LiftbookColors.TextTertiary)
             }
@@ -92,12 +112,7 @@ internal fun ExerciseInfoSheet(exercise: ExerciseUi, onDismiss: () -> Unit) {
                 .fillMaxWidth()
                 .height(48.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button) {
-                    CustomTabsIntent.Builder()
-                        .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
-                        .build()
-                        .launchUrl(context, exercise.howToUrl.toUri())
-                }
+                .clickable(role = Role.Button) { openHowTo(context, exercise.howToUrl) }
                 .padding(horizontal = Dimens.Inset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -114,13 +129,20 @@ internal fun ExerciseInfoSheet(exercise: ExerciseUi, onDismiss: () -> Unit) {
     }
 }
 
+/** One dot per muscle group, in the same color and strength the map uses. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LegendRow(label: String, muscles: String, dot: Modifier) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(CircleShape).then(dot))
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.width(8.dp))
-        Text(muscles, style = MaterialTheme.typography.bodyMedium, color = LiftbookColors.TextSecondary)
+private fun LegendRow(label: String, muscles: List<Muscle>, alpha: Float) {
+    Row {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(64.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for ((group, inGroup) in muscles.groupBy { it.group }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).alpha(alpha).clip(CircleShape).background(LiftbookColors.muscle(group)))
+                    Spacer(Modifier.width(6.dp))
+                    Text(inGroup.displayText(), style = MaterialTheme.typography.bodyMedium, color = LiftbookColors.TextSecondary)
+                }
+            }
+        }
     }
 }

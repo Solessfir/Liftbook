@@ -83,6 +83,9 @@ class WorkoutRepository(
 
     fun doneDates(): Flow<List<LocalDate>> = dao.doneDates()
 
+    /** Days in the active program: one round of the rotation. */
+    fun dayCount(): Flow<Int> = db.programDao().activeDayIds().map { it.size }.distinctUntilChanged()
+
     /**
      * The program day for the next workout: the one after the last workout's day, wrapping around,
      * so A, B, C rotate whichever weekdays they fall on.

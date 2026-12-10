@@ -94,6 +94,7 @@ data class WorkoutUiState(
     val today: LocalDate = LocalDate.now(),
     val pages: List<WorkoutPage> = emptyList(),
     val doneDates: List<LocalDate> = emptyList(),
+    val dayCount: Int = 3,
 )
 
 /** A change that can be taken back from the snackbar. */
@@ -120,8 +121,8 @@ class WorkoutViewModel(
     val undo: Flow<UndoEvent> = undoEvents.receiveAsFlow()
 
     val state: StateFlow<WorkoutUiState> =
-        combine(repository.pages { LocalDate.now() }, repository.doneDates()) { pages, done ->
-            WorkoutUiState(loaded = true, today = LocalDate.now(), pages = pages, doneDates = done)
+        combine(repository.pages { LocalDate.now() }, repository.doneDates(), repository.dayCount()) { pages, done, days ->
+            WorkoutUiState(loaded = true, today = LocalDate.now(), pages = pages, doneDates = done, dayCount = days.coerceAtLeast(1))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
 
     private val focus = transfer.activeFocus(Instant.now())
