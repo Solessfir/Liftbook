@@ -1,5 +1,11 @@
 package app.liftbook.ui.nav
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,14 +14,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import app.liftbook.LiftbookApp
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,40 +28,43 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigation3.ui.NavDisplay
-import androidx.navigation3.ui.defaultPopTransitionSpec
-import androidx.navigation3.ui.defaultTransitionSpec
 import androidx.navigation3.scene.Scene
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.togetherWith
+import androidx.navigation3.ui.NavDisplay
+import app.liftbook.LiftbookApp
 import app.liftbook.ui.components.LocalBackdrop
+import app.liftbook.ui.components.LocalTypingField
+import app.liftbook.ui.components.TypingField
+import app.liftbook.ui.components.endTypingOnTouchOutside
 import app.liftbook.ui.components.rememberBackdrop
 import app.liftbook.ui.exercises.ExerciseDetailScreen
 import app.liftbook.ui.exercises.ExercisesScreen
-import app.liftbook.ui.stats.StatsScreen
-import app.liftbook.ui.workout.WorkoutScreen
 import app.liftbook.ui.settings.SettingsScreen
+import app.liftbook.ui.stats.StatsScreen
 import app.liftbook.ui.transfer.MenuAction
 import app.liftbook.ui.transfer.rememberTransferHost
+import app.liftbook.ui.workout.WorkoutScreen
 
 private const val TabMarker = "liftbook.tab"
 private val Tab = mapOf(TabMarker to true)
 private val Instant = EnterTransition.None togetherWith ExitTransition.None
-private val push = defaultTransitionSpec<NavKey>()
-private val pop = defaultPopTransitionSpec<NavKey>()
+// Plain slides: the default predictive back shrinks and fades the screen.
+private val push = slideInHorizontally { it } togetherWith slideOutHorizontally { -it / 4 }
+private val pop = slideInHorizontally { -it / 4 } togetherWith slideOutHorizontally { it }
 
-/** Tab switches from the nav bar swap screens at once; detail screens keep the platform transition. */
+/** Tab switches from the nav bar swap screens at once; detail screens slide. */
 private fun AnimatedContentTransitionScope<Scene<NavKey>>.betweenTabs(): Boolean =
     initialState.entries.lastOrNull()?.metadata?.containsKey(TabMarker) == true &&
         targetState.entries.lastOrNull()?.metadata?.containsKey(TabMarker) == true
@@ -93,10 +97,12 @@ fun LiftbookRoot() {
         }
     }
 
-    CompositionLocalProvider(LocalBackdrop provides backdrop) {
+    val typing = remember { TypingField() }
+    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalTypingField provides typing) {
     Box(
         Modifier
             .fillMaxSize()
+            .endTypingOnTouchOutside(typing)
             .semantics { testTagsAsResourceId = true },
     ) {
         NavDisplay(
@@ -105,8 +111,9 @@ fun LiftbookRoot() {
                 .fillMaxSize()
                 .nestedScroll(hideOnScroll),
             onBack = { backStack.removeLastOrNull() },
-            transitionSpec = { if (betweenTabs()) Instant else push(this) },
-            popTransitionSpec = { if (betweenTabs()) Instant else pop(this) },
+            transitionSpec = { if (betweenTabs()) Instant else push },
+            popTransitionSpec = { if (betweenTabs()) Instant else pop },
+            predictivePopTransitionSpec = { if (betweenTabs()) Instant else pop },
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),

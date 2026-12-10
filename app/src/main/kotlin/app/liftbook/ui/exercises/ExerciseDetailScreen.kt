@@ -40,9 +40,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,6 +72,7 @@ import app.liftbook.ui.components.LocalBackdrop
 import app.liftbook.ui.components.MuscleDot
 import app.liftbook.ui.components.backdropSource
 import app.liftbook.ui.components.screenContentPadding
+import app.liftbook.ui.components.typingField
 import app.liftbook.ui.displayText
 import app.liftbook.ui.stats.LineChart
 import app.liftbook.ui.stats.chartSelection
@@ -79,13 +82,13 @@ import app.liftbook.ui.workout.Segmented
 import app.liftbook.ui.workout.SetValues
 import app.liftbook.ui.workout.formatKg
 import app.liftbook.ui.workout.setsSummary
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 class ExerciseDetailViewModel(private val repository: StatsRepository, private val id: Long) : ViewModel() {
     val exercise: StateFlow<ExerciseEntity?> = repository.exercise(id)
@@ -246,6 +249,8 @@ private fun NewTagChip(onAdd: (String) -> Unit) {
         TagChip(stringResource(R.string.new_tag), active = false) { editing = true }
         return
     }
+    val focusManager = LocalFocusManager.current
+    var wasFocused by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { focus.requestFocus() }
     BasicTextField(
         state = text,
@@ -253,18 +258,23 @@ private fun NewTagChip(onAdd: (String) -> Unit) {
         cursorBrush = SolidColor(LiftbookColors.Text),
         lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        onKeyboardAction = {
-            onAdd(text.text.toString())
-            text.clearText()
-            editing = false
-        },
-        modifier = Modifier
+        onKeyboardAction = { focusManager.clearFocus() },
+        modifier = Modifier.typingField()
             .height(36.dp)
             .widthIn(min = 96.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(LiftbookColors.Surface2)
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .focusRequester(focus),
+            .focusRequester(focus)
+            .onFocusChanged {
+                // Done and a touch elsewhere both end here, adding whatever was typed.
+                if (wasFocused && !it.isFocused) {
+                    if (text.text.isNotBlank()) onAdd(text.text.toString())
+                    text.clearText()
+                    editing = false
+                }
+                wasFocused = it.isFocused
+            },
     )
 }
 

@@ -404,7 +404,7 @@ class TransferRepository(
                 name = e.name.trim(),
                 primaryMuscles = e.muscles,
                 equipment = guessEquipment(e.name),
-                incrementGrams = e.incrementGrams ?: 2500,
+                incrementGrams = e.incrementGrams ?: 1000,
                 howToUrl = e.howTo,
                 isCustom = true,
             )

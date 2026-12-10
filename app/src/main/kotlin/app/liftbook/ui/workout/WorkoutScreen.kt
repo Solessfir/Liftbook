@@ -1,5 +1,6 @@
 package app.liftbook.ui.workout
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -9,7 +10,9 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,11 +32,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.gestures.scrollable
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -44,18 +48,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import kotlinx.coroutines.flow.first
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -69,20 +75,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.liftbook.LiftbookApp
-import androidx.activity.compose.BackHandler
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import app.liftbook.data.PlanEdit
-import app.liftbook.ui.transfer.MenuAction
-import app.liftbook.ui.components.LiftbookIcons
 import app.liftbook.R
+import app.liftbook.data.PlanEdit
+import app.liftbook.data.RoundDotsUi
 import app.liftbook.data.WorkoutPage
 import app.liftbook.ui.components.GlassHeader
 import app.liftbook.ui.components.HeaderIconButton
+import app.liftbook.ui.components.LiftbookIcons
 import app.liftbook.ui.components.LocalBackdrop
 import app.liftbook.ui.components.MuscleDot
 import app.liftbook.ui.components.backdropSource
@@ -92,9 +91,11 @@ import app.liftbook.ui.nav.NavBarHeight
 import app.liftbook.ui.nav.NavBarMargin
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
-import kotlinx.coroutines.launch
+import app.liftbook.ui.transfer.MenuAction
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 private val MenuItems = listOf(
     MenuAction.ExportAi to R.string.menu_export_ai,
@@ -219,17 +220,15 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                 // Brighter when looking at another day than today.
                 color = if (current.date == state.today) LiftbookColors.TextSecondary else LiftbookColors.Text,
             )
-            Spacer(Modifier.width(10.dp))
-            val done = remember(state.doneDates) { state.doneDates.toSet() }
-            val doneBefore = remember(pages, done, pagerState.currentPage) {
-                pages.take(pagerState.currentPage).count { it is WorkoutPage.Saved && it.date in done }
+            Spacer(Modifier.width(2.dp))
+            state.dots.getOrNull(pagerState.currentPage)?.let { dots ->
+                DayDots(
+                    dots = dots,
+                    days = state.days,
+                    // Only a plan can change its day; a stored workout keeps the one it was done as.
+                    onPick = if (current is WorkoutPage.Planned) vm::pickDay else null,
+                )
             }
-            val currentDone = current is WorkoutPage.Saved && current.date in done
-            RoundDots(
-                filled = roundFilled(doneBefore, currentDone, state.dayCount),
-                current = doneBefore % state.dayCount,
-                total = state.dayCount,
-            )
             Spacer(Modifier.weight(1f))
             Box {
                 var menu by remember { mutableStateOf(false) }
@@ -366,30 +365,71 @@ private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage, onInfo: 
 }
 
 /**
- * Dots for one round of the program's days, independent of weekdays. A finished round shows full
- * on its last workout, and the next workout starts an empty round.
+ * One dot per program day: full when done this round, larger for the page's own day. On a plan,
+ * tapping them lets today's workout be any day, since the order doesn't matter.
  */
-internal fun roundFilled(doneBefore: Int, currentDone: Boolean, days: Int): Int =
-    if (currentDone) doneBefore % days + 1 else doneBefore % days
-
-/** [current] is the slot of the workout on screen, drawn larger whether it is done or not. */
 @Composable
-private fun RoundDots(filled: Int, current: Int, total: Int) {
-    val description = stringResource(R.string.round_dots, current + 1, total, filled)
+private fun DayDots(dots: RoundDotsUi, days: List<DayUi>, onPick: ((Long) -> Unit)?) {
+    val total = dots.done.size
+    if (total == 0) return
+    val description = stringResource(
+        R.string.round_dots,
+        days.getOrNull(dots.current)?.name.orEmpty(),
+        dots.done.count { it },
+        total,
+    )
     val on = LiftbookColors.Mark
     val off = LiftbookColors.TextTertiary
-    Canvas(
-        Modifier
-            .size(width = (total * 9 + (total - 1) * 3).dp, height = 9.dp)
-            .semantics { contentDescription = description },
-    ) {
-        val slot = size.height
-        val step = slot + 3.dp.toPx()
-        val stroke = 1.2.dp.toPx()
-        repeat(total) { i ->
-            val c = Offset(slot / 2 + i * step, slot / 2)
-            val r = if (i == current) slot / 2 else 3.dp.toPx()
-            if (i < filled) drawCircle(on, r, c) else drawCircle(off, r - stroke / 2, c, style = Stroke(stroke))
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Canvas(
+            Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .then(
+                    if (onPick != null) {
+                        Modifier.clickable(onClickLabel = stringResource(R.string.pick_day)) { menu = true }
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = 8.dp, vertical = 19.5.dp)
+                .size(width = (total * 9 + (total - 1) * 3).dp, height = 9.dp)
+                .semantics { contentDescription = description },
+        ) {
+            val slot = size.height
+            val step = slot + 3.dp.toPx()
+            val stroke = 1.2.dp.toPx()
+            repeat(total) { i ->
+                val c = Offset(slot / 2 + i * step, slot / 2)
+                val r = if (i == dots.current) slot / 2 else 3.dp.toPx()
+                if (dots.done[i]) drawCircle(on, r, c) else drawCircle(off, r - stroke / 2, c, style = Stroke(stroke))
+            }
+        }
+        if (onPick != null) {
+            DropdownMenu(
+                expanded = menu,
+                onDismissRequest = { menu = false },
+                shape = RoundedCornerShape(Dimens.CardRadius),
+                containerColor = LiftbookColors.Surface3,
+            ) {
+                days.forEachIndexed { i, day ->
+                    DropdownMenuItem(
+                        text = { Text(day.name) },
+                        trailingIcon = if (dots.done[i]) {
+                            { Icon(LiftbookIcons.Check, contentDescription = stringResource(R.string.done_this_round), tint = LiftbookColors.TextSecondary) }
+                        } else {
+                            null
+                        },
+                        leadingIcon = {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(if (i == dots.current) on else Color.Transparent))
+                        },
+                        onClick = {
+                            menu = false
+                            onPick(day.id)
+                        },
+                    )
+                }
+            }
         }
     }
 }

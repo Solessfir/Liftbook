@@ -63,7 +63,6 @@ import app.liftbook.data.Stats
 import app.liftbook.data.StatsRange
 import app.liftbook.data.WeightPoint
 import app.liftbook.data.model.MuscleGroup
-import app.liftbook.ui.groupName
 import app.liftbook.ui.components.GlassHeader
 import app.liftbook.ui.components.LiftbookSnackbarHost
 import app.liftbook.ui.components.LocalBackdrop
@@ -71,6 +70,8 @@ import app.liftbook.ui.components.MuscleDot
 import app.liftbook.ui.components.backdropSource
 import app.liftbook.ui.components.rememberPrefetchingListState
 import app.liftbook.ui.components.screenContentPadding
+import app.liftbook.ui.components.typingField
+import app.liftbook.ui.groupName
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
 import app.liftbook.ui.workout.BottomSheetOverlay
@@ -489,7 +490,7 @@ private fun BodyWeightSheet(initialGrams: Int?, onSave: (Int) -> Unit, onDismiss
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 onKeyboardAction = { grams?.let(onSave) },
-                modifier = Modifier.weight(1f).focusRequester(focus),
+                modifier = Modifier.typingField().weight(1f).focusRequester(focus),
             )
             Text(stringResource(R.string.kg_unit), style = MaterialTheme.typography.titleLarge, color = LiftbookColors.TextSecondary)
         }

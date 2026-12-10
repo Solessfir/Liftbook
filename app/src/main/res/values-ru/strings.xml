@@ -4,7 +4,10 @@
     <string name="nav_stats">Статистика</string>
     <string name="nav_exercises">Упражнения</string>
     <string name="more_options">Ещё</string>
-    <string name="round_dots">Тренировка %1$d из %2$d в цикле, сделано %3$d</string>
+    <string name="round_dots">%1$s, сделано %2$d из %3$d дней цикла</string>
+    <string name="reset_value">Вернуть как в прошлый раз</string>
+    <string name="pick_day">Выбрать день</string>
+    <string name="done_this_round">Сделано в этом цикле</string>
     <string name="stats_empty">Статистика появится после первых тренировок.</string>
     <string name="exercises_in_program">В программе</string>
     <string name="exercises_library">Библиотека</string>

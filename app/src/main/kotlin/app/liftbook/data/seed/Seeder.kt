@@ -61,13 +61,15 @@ class Seeder(
 
     /**
      * Library additions for every older install. Version 2 adds days B and C to a program that still
-     * has only its first day; version 3 moves day B's crunch from the cable to the machine.
+     * has only its first day; version 3 moves day B's crunch from the cable to the machine; version 4
+     * makes every swipe step a whole kilo.
      */
     private suspend fun topUp(from: Int) {
         val existing = db.exerciseDao().names().associateBy { it.name.lowercase() }
         val missing = seedExercises.filter { it.name.lowercase() !in existing }
         val newIds = if (missing.isEmpty()) emptyList() else db.exerciseDao().insertAll(missing)
         val idByName = existing.values.associate { it.name to it.id } + missing.zip(newIds) { e, id -> e.name to id }
+        if (from < 4) db.exerciseDao().wholeKiloSteps()
         val program = db.programDao().activeProgramId() ?: return
         val days = db.programDao().dayCount(program)
         if (from < 2 && days == 1) {
@@ -134,7 +136,7 @@ class Seeder(
 }
 
 /** Bumped when [Seeder.topUp] has something new for existing installs. */
-private const val SeedVersion = 3
+private const val SeedVersion = 4
 
 /** Mon/Wed/Fri-like spacing over four weeks before the first logged session. */
 private val BenchHistoryDays = listOf(30L, 28L, 26L, 23L, 21L, 19L, 16L, 14L, 12L, 9L, 7L, 5L, 2L)

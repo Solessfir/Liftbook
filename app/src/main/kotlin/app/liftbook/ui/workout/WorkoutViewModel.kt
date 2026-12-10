@@ -1,40 +1,42 @@
 package app.liftbook.ui.workout
 
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.flowOf
-import app.liftbook.data.db.FocusRow
-import app.liftbook.data.TransferRepository
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.liftbook.data.EditScope
 import app.liftbook.data.PageData
-import app.liftbook.data.PlanEdit
 import app.liftbook.data.PageExercise
+import app.liftbook.data.PlanEdit
+import app.liftbook.data.RoundDotsUi
+import app.liftbook.data.TransferRepository
 import app.liftbook.data.WorkoutPage
 import app.liftbook.data.WorkoutRepository
+import app.liftbook.data.db.FocusRow
 import app.liftbook.data.db.PickerRow
 import app.liftbook.data.db.SetLogEntity
 import app.liftbook.data.model.Equipment
 import app.liftbook.data.model.Muscle
 import app.liftbook.data.model.MuscleGroup
 import app.liftbook.data.model.SetType
+import app.liftbook.data.roundDots
 import app.liftbook.ui.displayText
+import java.net.URLEncoder
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.net.URLEncoder
-import java.time.Instant
-import java.time.LocalDate
 
 @Immutable
 data class SetUi(
@@ -43,6 +45,9 @@ data class SetUi(
     val weightGrams: Int?,
     val reps: Int?,
     val logId: Long?,
+    /** The prefilled values (last time, or the set above), which a long-press goes back to. */
+    val prefillWeightGrams: Int? = null,
+    val prefillReps: Int? = null,
 ) {
     val done: Boolean get() = logId != null
 }
@@ -93,9 +98,16 @@ data class WorkoutUiState(
     val loaded: Boolean = false,
     val today: LocalDate = LocalDate.now(),
     val pages: List<WorkoutPage> = emptyList(),
-    val doneDates: List<LocalDate> = emptyList(),
-    val dayCount: Int = 3,
+    /** Program days, for the header dots and the day picker. */
+    val days: List<DayUi> = emptyList(),
+    /** Header dots for each page, aligned with [pages]. */
+    val dots: List<RoundDotsUi> = emptyList(),
+    /** Days done in the round today's plan belongs to, so the picker can mark them. */
+    val plannedDayId: Long? = null,
 )
+
+@Immutable
+data class DayUi(val id: Long, val name: String)
 
 /** A change that can be taken back from the snackbar. */
 class UndoEvent(val kind: Kind, val exerciseName: String, internal val undo: suspend () -> Unit) {
@@ -121,9 +133,34 @@ class WorkoutViewModel(
     val undo: Flow<UndoEvent> = undoEvents.receiveAsFlow()
 
     val state: StateFlow<WorkoutUiState> =
-        combine(repository.pages { LocalDate.now() }, repository.doneDates(), repository.dayCount()) { pages, done, days ->
-            WorkoutUiState(loaded = true, today = LocalDate.now(), pages = pages, doneDates = done, dayCount = days.coerceAtLeast(1))
+        combine(
+            repository.pages { LocalDate.now() },
+            repository.doneWorkouts(),
+            repository.activeDays(),
+            repository.plannedDayId(),
+        ) { pages, done, days, planned ->
+            val doneIds = done.mapTo(HashSet()) { it.id }
+            val dayIds = days.map { it.id }
+            val dots = roundDots(
+                dayIds,
+                pages.map { page ->
+                    when (page) {
+                        is WorkoutPage.Saved -> page.dayId to (page.workoutId in doneIds)
+                        is WorkoutPage.Planned -> planned to false
+                    }
+                },
+            )
+            WorkoutUiState(
+                loaded = true,
+                today = LocalDate.now(),
+                pages = pages,
+                days = days.map { DayUi(it.id, it.name) },
+                dots = dots,
+                plannedDayId = planned,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
+
+    fun pickDay(dayId: Long) = repository.pickDay(dayId)
 
     private val focus = transfer.activeFocus(Instant.now())
         .map { rows -> rows.associateBy { it.exerciseId } }
@@ -309,6 +346,8 @@ class WorkoutViewModel(
                         weightGrams = log?.weightGrams ?: draft?.weightGrams ?: last?.weightGrams ?: above?.weightGrams,
                         reps = log?.reps ?: draft?.reps ?: last?.reps ?: above?.reps,
                         logId = log?.id,
+                        prefillWeightGrams = last?.weightGrams ?: above?.weightGrams,
+                        prefillReps = last?.reps ?: above?.reps,
                     ).also { above = it }
                 }
                 val open = sets.filter { !it.done }

@@ -67,6 +67,9 @@ data class PickerRow(
 
 @Dao
 interface ExerciseDao {
+    @Query("UPDATE exercise SET incrementGrams = 1000")
+    suspend fun wholeKiloSteps()
+
     @Query(
         """
         SELECT e.id, e.name, e.primaryMuscles, e.rating,
@@ -155,6 +158,14 @@ interface ProgramDao {
 
     @Query(
         """
+        SELECT d.* FROM program_day d JOIN program p ON p.id = d.programId
+        WHERE p.isActive ORDER BY d.position
+        """
+    )
+    fun activeDays(): Flow<List<ProgramDayEntity>>
+
+    @Query(
+        """
         SELECT d.id FROM program_day d JOIN program p ON p.id = d.programId
         WHERE p.isActive ORDER BY d.position
         """
@@ -187,21 +198,24 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout ORDER BY date, position")
     fun workouts(): Flow<List<WorkoutEntity>>
 
-    /** The program day of the most recent workout, which decides the next planned day. */
-    @Query("SELECT dayId FROM workout ORDER BY date DESC, position DESC LIMIT 1")
-    fun lastDayId(): Flow<Long?>
-
-    @Query("SELECT dayId FROM workout ORDER BY date DESC, position DESC LIMIT 1")
-    suspend fun lastDayIdNow(): Long?
-
-    /** Dates of workouts with at least one logged set, for the week dots. */
+    /** Workouts with at least one logged set, oldest first: they make up the rounds of program days. */
     @Query(
         """
-        SELECT w.date FROM workout w
+        SELECT w.id, w.dayId FROM workout w
         WHERE EXISTS (SELECT 1 FROM workout_exercise we JOIN set_log s ON s.workoutExerciseId = we.id WHERE we.workoutId = w.id)
+        ORDER BY w.date, w.position
         """
     )
-    fun doneDates(): Flow<List<LocalDate>>
+    fun doneWorkouts(): Flow<List<DoneWorkout>>
+
+    @Query(
+        """
+        SELECT w.dayId FROM workout w
+        WHERE EXISTS (SELECT 1 FROM workout_exercise we JOIN set_log s ON s.workoutExerciseId = we.id WHERE we.workoutId = w.id)
+        ORDER BY w.date, w.position
+        """
+    )
+    suspend fun doneDayIdsNow(): List<Long?>
 
     @Query(
         """
@@ -301,3 +315,5 @@ interface WorkoutDao {
 }
 
 data class ExerciseName(val id: Long, val name: String)
+
+data class DoneWorkout(val id: Long, val dayId: Long?)

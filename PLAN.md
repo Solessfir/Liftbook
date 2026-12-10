@@ -56,7 +56,7 @@ Takeaways for a personal app:
   - **One check component**: a 24 px circle, outlined when open and filled near-white when done, inside a 44 px touch target. The same component marks a finished exercise.
   - **Muscle dot**: an 8 px dot in the muscle-group color starts the line under the exercise name (before the muscle text or tags).
   - **Equipment icon**: a white 24 dp line icon (barbell, dumbbell, EZ bar, machine, cable, bodyweight, kettlebell) leads each row in the workout and exercise lists, 12 dp before the name. Decorative for TalkBack, since the name already says it.
-- **Edge-to-edge** (mandatory for targetSdk 35+), **predictive back** enabled.
+- **Edge-to-edge** (mandatory for targetSdk 35+), **predictive back** enabled; detail screens slide in and out horizontally (no shrink or fade), tab switches are instant.
 - **Touch targets** >= 48dp. Gym use means sweaty thumbs, one hand, phone on a bench: primary actions in the lower half, large value chips that can be swiped or tapped.
 - **Floating navigation bar** (M3 Expressive floating toolbar, hides on scroll down, returns on scroll up) with 3 icon-only destinations (names as content descriptions): *Workout*, *Stats*, *Exercises*. Everything else (edit program, export for AI, import, Markdown export, settings) lives in the header's overflow menu.
 - **Undo over confirm**: destructive actions show a Snackbar with Undo instead of dialogs.
@@ -72,14 +72,14 @@ Takeaways for a personal app:
 
 Training is a full-body program done 3 times a week, so the home screen pages by **workout**, not by week.
 
-- `HorizontalPager` of workouts, paged by swiping the header bar (no arrow buttons). Opens on today's (or the next planned) workout. Program days rotate in order (A, B, C, A...): the next planned day is the one after the most recent workout's day, whichever weekday it falls on. Long-press the header or re-tap the *Workout* tab to jump back to today.
-- **Header**: one small, quiet line: the date and one dot per program day (`Wed, Dec 9 ● ● ○`), plus the overflow menu. The dots track a round of the rotation, not a calendar week: each workout with logged sets fills the next dot, the last workout of a round shows all of them full, and the workout after it starts an empty round. The dot of the workout on screen is drawn larger, done or not. The date is tinted when not viewing today.
+- `HorizontalPager` of workouts, paged by swiping the header bar (no arrow buttons). Opens on today's (or the next planned) workout. Program days make rounds in any order: today's plan defaults to the first day (in program order) not done yet this round, whichever weekday it is, and tapping the header dots picks any other day for it. A stored workout keeps the day it was done as. Long-press the header or re-tap the *Workout* tab to jump back to today.
+- **Header**: one small, quiet line: the date and one dot per program day (`Wed, Dec 9 ● ● ○`), plus the overflow menu. The dots track a round, not a calendar week: each dot is one day and fills once that day has a workout with logged sets this round, so out-of-order days fill their own dot. The workout that completes a round shows all of them full, and the workout after it starts an empty round. The dot of the page's own day is drawn larger, done or not. The date is tinted when not viewing today.
 - **Exercise list** styled like the original table: one rounded surface, one row per exercise with name, muscle subtitle and `3 × 8` target (a range like `3 × 6-8` when the template has one). While in progress the target turns into `2 / 3`; when all sets are done it becomes a check mark.
 - **Log the whole exercise in one tap**: tapping the target logs all its sets with the prefilled values, with an Undo snackbar ("Bench Press logged · Undo").
 - **How-to**: long-press an exercise row to open a glass sheet with a muscle map (schematic front and back figures drawn on `Canvas`, main muscles in their group color, secondary ones fainter), a Main / Also legend, the exercise's note, and a *How-to video* row. YouTube links try NewPipe first (no account, so how-to searches don't feed YouTube's recommendations; search links go to it as shared text, which it searches), then the official YouTube app, then ReVanced builds (`anddea.youtube`, `app.rvx.android.youtube`, `app.revanced.android.youtube`, listed in the manifest's `<queries>`), then a Custom Tab; other links go straight to a Custom Tab. The figures are the app's own shapes, so there's no image licensing and they work offline for any exercise, custom ones included.
 - **Expanded row** (tap the name): one caption line with the last session ("Last time 60 × 8, 62.5 × 7, 6") then one line per set: `n | [62.5 kg] × [7] | ✓`.
 - **Prefill** = the last lifted values for that exercise and set; an extra set, or a set with no history, takes the values of the set above it. The first time an exercise is done the values are empty and the first ✓ opens the missing value for typing. Values swiped or typed on an open set are kept in memory until it is logged. No progression targets.
-- **Editing values**: weight and reps are separate chips on every set, so each set can differ (12, 12, 10). Swipe a chip left/right to decrement/increment (weight by the exercise's increment, reps by 1) with a haptic tick per step; tap it to type a number directly. Changing a value does not log the set; ✓ does.
+- **Editing values**: weight and reps are separate chips on every set, so each set can differ (12, 12, 10). Swipe a chip left/right to decrement/increment (weight by the exercise's increment, reps by 1) with a haptic tick per step; tap it to type a number directly; a touch anywhere else ends typing like Done (the same for every text field). Long-press a chip to go back to its prefilled value. Changing a value does not log the set; ✓ does.
 - **Extra or fewer sets**: swipe a set row (outside its value chips) left-to-right to add one more set below it with the same values; right-to-left removes the set (Undo snackbar). Both apply to this workout only; the template keeps its set count.
 - **Plate hint**: for barbell and EZ-bar exercises the expanded row's caption adds the plates per side for the current weight, e.g. `Per side: 20 + 20` for 100 kg on a 20 kg bar. Greedy over the available plates (Settings, default 20 / 15 / 10 / 5 / 2.5 / 1.25 kg); a weight the plates can't make exactly gets a `≈`. Derived on the fly, nothing stored. Bar weight is per exercise (default 20 kg barbell, 10 kg EZ bar), set in the edit sheet.
 - **Fixing mistakes**: tap a done ✓ to un-log the set (its values stay). Logged sets keep their editable chips, so a wrong weight or rep count is fixed in place.
@@ -319,20 +319,20 @@ MVP = milestones 1-3 plus Markdown export. That already replaces the table in th
 
 ### Seed program (first gym session)
 
-One program, "Full Body", with three rotating days. Existing installs get days B and C (and their new library exercises) once, through a seed version kept in settings, and only if the program still has a single day.
+One program, "Full Body", with three days done in any order. Every swipe step is 1 kg (loads never change by fractions); a seed version moves older installs to it. Existing installs get days B and C (and their new library exercises) once, through a seed version kept in settings, and only if the program still has a single day.
 
 Workout A, 24 working sets. The values from the first session are seeded as a logged workout dated 2026-12-09, so prefill starts from real numbers. Its set times are unknown, so the session duration is unknown.
 
 | # | Exercise | Muscles | Sets × reps | Logged | Swipe step | Note |
 |---|---|---|---|---|---|---|
-| 1 | Barbell Squat | Quads, glutes | 3 × 8 | 100 kg | 2.5 kg | |
-| 2 | Bench Press | Chest | 3 × 10 | 80 kg | 2.5 kg | |
-| 3 | Chest-Supported Row | Back | 3 × 8 | 110 kg | 2.5 kg | |
-| 4 | Machine Leg Curl | Hamstrings | 3 × 12 | 80 kg | 5 kg | |
+| 1 | Barbell Squat | Quads, glutes | 3 × 8 | 100 kg | 1 kg | |
+| 2 | Bench Press | Chest | 3 × 10 | 80 kg | 1 kg | |
+| 3 | Chest-Supported Row | Back | 3 × 8 | 110 kg | 1 kg | |
+| 4 | Machine Leg Curl | Hamstrings | 3 × 12 | 80 kg | 1 kg | |
 | 5 | Dumbbell Lateral Raise | Side delts | 3 × 12 | 5 kg | 1 kg | |
-| 6 | EZ-Bar Curl | Biceps | 3 × 12 | 20 kg | 2.5 kg | |
-| 7 | Cable Triceps Pushdown | Triceps | 3 × 12 | 32 kg | 2.5 kg | |
-| 8 | Standing Calf Raise | Calves | 3 × 12 | 80 kg | 5 kg | Machine starting resistance: 43 kg |
+| 6 | EZ-Bar Curl | Biceps | 3 × 12 | 20 kg | 1 kg | |
+| 7 | Cable Triceps Pushdown | Triceps | 3 × 12 | 32 kg | 1 kg | |
+| 8 | Standing Calf Raise | Calves | 3 × 12 | 80 kg | 1 kg | Machine starting resistance: 43 kg |
 
 Workout B (back, shoulders, hamstrings), 23 working sets.
 

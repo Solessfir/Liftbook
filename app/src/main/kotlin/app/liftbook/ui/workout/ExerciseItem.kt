@@ -1,9 +1,8 @@
 package app.liftbook.ui.workout
 
-import app.liftbook.ui.components.EquipmentIcon
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -33,8 +32,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,11 +58,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.liftbook.R
+import app.liftbook.ui.components.EquipmentIcon
+import app.liftbook.ui.components.typingField
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 internal enum class Field { Weight, Reps }
 
@@ -326,6 +327,7 @@ private fun SetRow(
                 editText = { formatKg(it) },
                 parse = ::parseKg,
                 keyboardType = KeyboardType.Decimal,
+                reset = set.prefillWeightGrams,
                 editRequested = editRequest == Field.Weight,
                 onEditStarted = onEditStarted,
                 onValue = { onValues(it, set.reps) },
@@ -345,6 +347,7 @@ private fun SetRow(
                 editText = { "$it" },
                 parse = { it.trim().toIntOrNull()?.takeIf { r -> r >= 0 } },
                 keyboardType = KeyboardType.Number,
+                reset = set.prefillReps,
                 editRequested = editRequest == Field.Reps,
                 onEditStarted = onEditStarted,
                 onValue = { onValues(set.weightGrams, it) },
@@ -392,6 +395,7 @@ private fun ValueChip(
     editText: (Int) -> String,
     parse: (String) -> Int?,
     keyboardType: KeyboardType,
+    reset: Int?,
     editRequested: Boolean,
     onEditStarted: () -> Unit,
     onValue: (Int) -> Unit,
@@ -445,7 +449,17 @@ private fun ValueChip(
                     }
                 }
             }
-            .clickable(onClickLabel = label) { editing = true }
+            .combinedClickable(
+                onClickLabel = label,
+                onLongClickLabel = stringResource(R.string.reset_value),
+                onLongClick = {
+                    if (reset != null && reset != base) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        pending = reset
+                        onValue(reset)
+                    }
+                },
+            ) { editing = true }
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -487,7 +501,7 @@ private fun ValueField(initial: String, keyboardType: KeyboardType, onDone: (Str
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
         onKeyboardAction = { onDone(state.text.toString()) },
         lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
-        modifier = Modifier
+        modifier = Modifier.typingField()
             .width(64.dp)
             .focusRequester(focus)
             .onFocusChanged {
