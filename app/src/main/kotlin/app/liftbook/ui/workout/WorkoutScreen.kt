@@ -132,7 +132,9 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
 
     var editing by rememberSaveable { mutableStateOf(false) }
     var overlay by remember { mutableStateOf<EditOverlay?>(null) }
-    LaunchedEffect(editing) { onEditingChange(editing) }
+    var infoKey by remember { mutableStateOf<String?>(null) }
+    // The nav bar steps aside for edit mode and for the info sheet, which covers its spot.
+    LaunchedEffect(editing, infoKey) { onEditingChange(editing || infoKey != null) }
     BackHandler(enabled = editing && overlay == null) { editing = false }
 
     val snackbar = remember { SnackbarHostState() }
@@ -176,7 +178,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
             if (editing && index == pagerState.currentPage) {
                 EditPageContent(vm, pages[index]) { overlay = it }
             } else if (ready) {
-                WorkoutPageContent(vm, pages[index])
+                WorkoutPageContent(vm, pages[index]) { infoKey = it }
             } else {
                 LaunchedEffect(Unit) {
                     snapshotFlow { pagerState.isScrollInProgress }.first { !it }
@@ -279,6 +281,9 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
             }, onDismiss = { overlay = null })
             null -> Unit
         }
+        if (!editing) infoKey?.let { key ->
+            shown.firstOrNull { it.key == key }?.let { ExerciseInfoSheet(it) { infoKey = null } }
+        }
 
         SnackbarHost(
             hostState = snackbar,
@@ -302,7 +307,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
 
 
 @Composable
-private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage) {
+private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage, onInfo: (key: String) -> Unit) {
     val fresh by vm.page(page).collectAsStateWithLifecycle()
     // A planned page turns into a saved one on its first write; keep showing the old data until the new flow loads.
     val held = remember { arrayOfNulls<PageUi>(1) }
@@ -326,6 +331,7 @@ private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage) {
                 editRequest = editRequest?.takeIf { it.exercise == ex.position },
                 onEditStarted = { editRequest = null },
                 onToggle = { if (isExpanded) expanded.remove(ex.position) else expanded.add(ex.position) },
+                onInfo = { onInfo(ex.key) },
                 onLogAll = {
                     if (ex.canLogAll) {
                         vm.logAll(page, ex)

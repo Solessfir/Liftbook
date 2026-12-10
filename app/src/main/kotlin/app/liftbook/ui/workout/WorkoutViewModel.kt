@@ -16,6 +16,7 @@ import app.liftbook.data.WorkoutRepository
 import app.liftbook.data.db.PickerRow
 import app.liftbook.data.db.SetLogEntity
 import app.liftbook.data.model.Equipment
+import app.liftbook.data.model.Muscle
 import app.liftbook.data.model.MuscleGroup
 import app.liftbook.data.model.SetType
 import app.liftbook.ui.displayText
@@ -55,6 +56,8 @@ data class ExerciseUi(
     val name: String,
     val muscles: String,
     val group: MuscleGroup,
+    val primaryMuscles: List<Muscle>,
+    val secondaryMuscles: List<Muscle>,
     val target: String,
     val doneCount: Int,
     val sets: List<SetUi>,
@@ -318,6 +321,8 @@ class WorkoutViewModel(
                     name = ex.name,
                     muscles = ex.primaryMuscles.displayText(),
                     group = ex.primaryMuscles.first().group,
+                    primaryMuscles = ex.primaryMuscles,
+                    secondaryMuscles = ex.secondaryMuscles,
                     target = ex.target(),
                     doneCount = sets.size - open.size,
                     sets = sets,

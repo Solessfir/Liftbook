@@ -41,6 +41,7 @@ data class PageExercise(
     val exerciseId: Long,
     val name: String,
     val primaryMuscles: List<Muscle>,
+    val secondaryMuscles: List<Muscle>,
     val equipment: Equipment,
     val incrementGrams: Int,
     val barGrams: Int?,
@@ -102,7 +103,7 @@ class WorkoutRepository(
                 exercises = dao.exercises(page.workoutId).map { rows ->
                     rows.map {
                         PageExercise(
-                            it.id, it.exerciseId, it.name, it.primaryMuscles, it.equipment, it.incrementGrams,
+                            it.id, it.exerciseId, it.name, it.primaryMuscles, it.secondaryMuscles, it.equipment, it.incrementGrams,
                             it.barGrams, it.howToUrl, it.position, it.repMin, it.repMax, it.setTypes, it.note,
                         )
                     }
@@ -116,7 +117,7 @@ class WorkoutRepository(
                 }.map { rows ->
                     rows.map {
                         PageExercise(
-                            null, it.exerciseId, it.name, it.primaryMuscles, it.equipment, it.incrementGrams,
+                            null, it.exerciseId, it.name, it.primaryMuscles, it.secondaryMuscles, it.equipment, it.incrementGrams,
                             it.barGrams, it.howToUrl, it.position, it.repMin, it.repMax, it.setTypes, it.note,
                         )
                     }

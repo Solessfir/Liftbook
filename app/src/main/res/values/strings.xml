@@ -18,6 +18,12 @@
     <string name="plates_per_side">Per side: %1$s</string>
     <string name="feel">Feel</string>
     <string name="how_to">How to do %1$s</string>
+    <string name="exercise_info">Muscles and how-to for %1$s</string>
+    <string name="how_to_video">How-to video</string>
+    <string name="body_front">Front</string>
+    <string name="body_back">Back</string>
+    <string name="muscles_main">Main</string>
+    <string name="muscles_also">Also</string>
     <string name="kg">%1$s kg</string>
     <string name="add_set">+ Set</string>
     <string name="remove_set">Remove</string>

@@ -17,6 +17,12 @@
     <string name="plates_per_side">На сторону: %1$s</string>
     <string name="feel">Самочувствие</string>
     <string name="how_to">Как выполнять: %1$s</string>
+    <string name="exercise_info">Мышцы и техника: %1$s</string>
+    <string name="how_to_video">Видео с техникой</string>
+    <string name="body_front">Спереди</string>
+    <string name="body_back">Сзади</string>
+    <string name="muscles_main">Основные</string>
+    <string name="muscles_also">Также</string>
     <string name="kg">%1$s кг</string>
     <string name="add_set">+ Подход</string>
     <string name="remove_set">Удалить</string>

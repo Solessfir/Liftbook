@@ -1,7 +1,6 @@
 package app.liftbook.ui.workout
 
 import app.liftbook.ui.components.EquipmentIcon
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -47,7 +46,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -60,7 +58,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import app.liftbook.R
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
@@ -84,6 +81,7 @@ internal fun ExerciseItem(
     editRequest: EditRequest?,
     onEditStarted: () -> Unit,
     onToggle: () -> Unit,
+    onInfo: () -> Unit,
     onLogAll: () -> Unit,
     onValues: (SetUi, Int?, Int?) -> Unit,
     onCheck: (SetUi) -> Unit,
@@ -91,7 +89,6 @@ internal fun ExerciseItem(
     onRemove: (SetUi) -> Unit,
     onDismissFocus: () -> Unit = {},
 ) {
-    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     Column(
         Modifier
@@ -107,16 +104,12 @@ internal fun ExerciseItem(
                 .fillMaxWidth()
                 .headerHeight()
                 .clip(ExpandedCardShape)
-                // Long-press opens the how-to page: a hint is rarely needed, so it gets no button.
                 .combinedClickable(
                     onClick = onToggle,
-                    onLongClickLabel = stringResource(R.string.how_to, exercise.name),
+                    onLongClickLabel = stringResource(R.string.exercise_info, exercise.name),
                     onLongClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        CustomTabsIntent.Builder()
-                            .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
-                            .build()
-                            .launchUrl(context, exercise.howToUrl.toUri())
+                        onInfo()
                     },
                 )
                 .padding(start = Dimens.Inset, end = Dimens.Inset - 10.dp, top = 10.dp, bottom = 10.dp),

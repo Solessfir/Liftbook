@@ -16,6 +16,7 @@ data class PlannedExerciseRow(
     val exerciseId: Long,
     val name: String,
     val primaryMuscles: List<Muscle>,
+    val secondaryMuscles: List<Muscle>,
     val equipment: Equipment,
     val incrementGrams: Int,
     val barGrams: Int?,
@@ -34,6 +35,7 @@ data class WorkoutExerciseRow(
     val exerciseId: Long,
     val name: String,
     val primaryMuscles: List<Muscle>,
+    val secondaryMuscles: List<Muscle>,
     val equipment: Equipment,
     val incrementGrams: Int,
     val barGrams: Int?,
@@ -133,7 +135,7 @@ interface ProgramDao {
 
     @Query(
         """
-        SELECT pe.id, pe.dayId, pe.exerciseId, e.name, e.primaryMuscles, e.equipment, e.incrementGrams, e.barGrams, e.howToUrl,
+        SELECT pe.id, pe.dayId, pe.exerciseId, e.name, e.primaryMuscles, e.secondaryMuscles, e.equipment, e.incrementGrams, e.barGrams, e.howToUrl,
                pe.position, pe.repMin, pe.repMax, pe.setTypes, pe.note
         FROM program_exercise pe
         JOIN exercise e ON e.id = pe.exerciseId
@@ -203,7 +205,7 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT we.id, we.workoutId, we.exerciseId, e.name, e.primaryMuscles, e.equipment, e.incrementGrams, e.barGrams, e.howToUrl,
+        SELECT we.id, we.workoutId, we.exerciseId, e.name, e.primaryMuscles, e.secondaryMuscles, e.equipment, e.incrementGrams, e.barGrams, e.howToUrl,
                we.position, we.repMin, we.repMax, we.setTypes, we.note
         FROM workout_exercise we
         JOIN exercise e ON e.id = we.exerciseId
