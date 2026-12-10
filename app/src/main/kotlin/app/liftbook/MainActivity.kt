@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.metrics.performance.JankStats
 import app.liftbook.ui.nav.LiftbookRoot
+import app.liftbook.widget.TodayWidget
 import app.liftbook.ui.theme.LiftbookTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -57,6 +58,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         val container = (application as LiftbookApp).container
         container.appScope.launch { container.backup.write() }
+        container.appScope.launch { TodayWidget.refresh(applicationContext) }
     }
 
     /** Text or a Markdown file shared to Liftbook opens the import preview. */

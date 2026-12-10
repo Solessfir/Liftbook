@@ -173,4 +173,29 @@
     <string name="backup_off">Off. Tap to pick a folder.</string>
     <string name="plates">Plates</string>
     <string name="plates_caption">The plates your gym has, for the per-side hint.</string>
+    <!-- Order matches the Muscle enum. -->
+    <string-array name="muscles">
+        <item>Quads</item>
+        <item>Glutes</item>
+        <item>Hamstrings</item>
+        <item>Calves</item>
+        <item>Adductors</item>
+        <item>Lats</item>
+        <item>Upper back</item>
+        <item>Lower back</item>
+        <item>Traps</item>
+        <item>Front delts</item>
+        <item>Side delts</item>
+        <item>Rear delts</item>
+        <item>Biceps</item>
+        <item>Triceps</item>
+        <item>Forearms</item>
+        <item>Chest</item>
+        <item>Upper chest</item>
+        <item>Abs</item>
+        <item>Obliques</item>
+    </string-array>
+    <string name="widget_name">Today\'s workout</string>
+    <string name="widget_description">Today\'s exercises and what is done</string>
+    <string name="today">Today</string>
 </resources>

@@ -354,7 +354,7 @@ private val WorkoutPage.cacheKey: String
 
 private fun WorkoutPage.draftKey(exercise: Int, set: Int) = DraftKey(date, position, exercise, set)
 
-private fun PageExercise.target(): String {
+internal fun PageExercise.target(): String {
     val reps = if (repMin == repMax) "$repMin" else "$repMin–$repMax"
     return "${setTypes.size} × $reps"
 }

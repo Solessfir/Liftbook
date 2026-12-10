@@ -177,4 +177,29 @@
     <string name="backup_off">Выключено. Нажмите, чтобы выбрать папку.</string>
     <string name="plates">Блины</string>
     <string name="plates_caption">Блины в вашем зале, для подсказки на сторону.</string>
+    <!-- Order matches the Muscle enum. -->
+    <string-array name="muscles">
+        <item>Квадрицепсы</item>
+        <item>Ягодицы</item>
+        <item>Бицепс бедра</item>
+        <item>Икры</item>
+        <item>Приводящие</item>
+        <item>Широчайшие</item>
+        <item>Верх спины</item>
+        <item>Поясница</item>
+        <item>Трапеции</item>
+        <item>Передние дельты</item>
+        <item>Средние дельты</item>
+        <item>Задние дельты</item>
+        <item>Бицепс</item>
+        <item>Трицепс</item>
+        <item>Предплечья</item>
+        <item>Грудь</item>
+        <item>Верх груди</item>
+        <item>Пресс</item>
+        <item>Косые</item>
+    </string-array>
+    <string name="widget_name">Тренировка на сегодня</string>
+    <string name="widget_description">Упражнения на сегодня и что уже сделано</string>
+    <string name="today">Сегодня</string>
 </resources>

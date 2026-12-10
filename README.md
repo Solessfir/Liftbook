@@ -17,6 +17,11 @@ Export and import in the ⋮ menu work offline through files, the clipboard and 
 - **Backup folder**: the folder for the Markdown backup.
 - **Plates**: the plates your gym has, used for the per-side hint.
 
+## Widget and language
+
+- **Today's workout widget**: today's exercises with what's done (`3 / 8`). Tap it to open the app; it refreshes when you leave the app.
+- **Language**: English or Russian, chosen per app in system Settings > Apps > Liftbook > Language.
+
 ## Build
 
 Requirements: JDK 21 and the Android SDK (platform `android-37.2`, build-tools `37.0.0`). Point `local.properties` at the SDK:
