@@ -9,6 +9,7 @@ import androidx.test.uiautomator.Until
 /** The benchmark build of the app installs under its own id, separate from the real app's data. */
 const val PACKAGE = "app.liftbook.bench"
 private const val TIMEOUT = 5_000L
+private const val SETTLE_MS = 600L
 
 fun MacrobenchmarkScope.waitForWorkout() {
     device.wait(Until.hasObject(By.res("workout_list").hasDescendant(By.res("exercise_row"))), TIMEOUT)
@@ -49,6 +50,18 @@ private fun MacrobenchmarkScope.clickHeader(index: Int): Boolean {
     return false
 }
 
+/** Runs [block] again when the node it read was replaced by a recomposition in the meantime. */
+private fun <T> MacrobenchmarkScope.fresh(block: () -> T): T {
+    repeat(5) {
+        try {
+            return block()
+        } catch (_: StaleObjectException) {
+            device.waitForIdle()
+        }
+    }
+    return block()
+}
+
 /** Expands and collapses the first rows of today's workout, whichever day of the program it is. */
 fun MacrobenchmarkScope.expandRows() {
     repeat(2) {
@@ -71,17 +84,7 @@ fun MacrobenchmarkScope.swipeValues() {
         }
     }
     device.waitForIdle()
-    // The list may still be settling from the expand; a node read mid-recomposition goes stale.
-    val chip = run {
-        repeat(5) {
-            try {
-                return@run device.findObject(By.res("weight_chip")).visibleCenter
-            } catch (_: StaleObjectException) {
-                device.waitForIdle()
-            }
-        }
-        device.findObject(By.res("weight_chip")).visibleCenter
-    }
+    val chip = fresh { device.findObject(By.res("weight_chip")).visibleCenter }
     val distance = device.displayWidth / 3
     repeat(2) {
         device.swipe(chip.x, chip.y, chip.x + distance, chip.y, 60)
@@ -94,7 +97,7 @@ fun MacrobenchmarkScope.swipeValues() {
 /** Swipes back through earlier workouts and forward to today, across the middle of the list. */
 fun MacrobenchmarkScope.swipePages() {
     // Workouts page only from the header bar.
-    val y = device.findObject(By.res("workout_header")).visibleCenter.y
+    val y = fresh { device.findObject(By.res("workout_header")).visibleCenter.y }
     val left = device.displayWidth / 6
     val right = device.displayWidth * 5 / 6
     repeat(3) {
@@ -107,8 +110,10 @@ fun MacrobenchmarkScope.swipePages() {
     }
     // Back swipes stop at the oldest workout, so the forward ones can overshoot today; holding the
     // header jumps back to it.
-    device.findObject(By.res("workout_header")).longClick()
-    device.waitForIdle()
-    // A page fills in once the pager is at rest.
-    device.wait(Until.hasObject(By.res("exercise_row")), TIMEOUT)
+    // A press while the pager still settles is taken by the scroll, so retry until today's rows show.
+    repeat(3) {
+        Thread.sleep(SETTLE_MS)
+        fresh { device.findObject(By.res("workout_header")).longClick() }
+        if (device.wait(Until.hasObject(By.res("exercise_header")), TIMEOUT)) return
+    }
 }
