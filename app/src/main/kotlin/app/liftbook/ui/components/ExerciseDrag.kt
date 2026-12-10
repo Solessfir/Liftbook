@@ -18,7 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -29,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.liftbook.data.model.Equipment
@@ -99,11 +102,13 @@ fun Modifier.carryExercises(drag: ExerciseDrag): Modifier = pointerInput(drag) {
 @Composable
 fun CarriedExercise(drag: ExerciseDrag) {
     val item = drag.item ?: return
+    var height by remember { mutableIntStateOf(0) }
     Row(
         Modifier
+            .onSizeChanged { height = it.height }
             .graphicsLayer {
-                // Above the finger, so the drop gap stays visible.
-                translationY = drag.position.y - 88.dp.toPx()
+                // Centered on the finger, which is where the gap opens, so the card sits over it.
+                translationY = drag.position.y - height / 2f
             }
             .padding(horizontal = Dimens.Gutter)
             .fillMaxWidth()

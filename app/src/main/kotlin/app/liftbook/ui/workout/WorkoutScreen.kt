@@ -195,7 +195,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
             if (editing && index == pagerState.currentPage) {
                 EditPageContent(vm, pages[index]) { overlay = it }
             } else if (ready) {
-                WorkoutPageContent(vm, pages[index], current = index == pagerState.currentPage, onInfo = { infoKey = it }, onAdd = { overlay = EditOverlay.Add })
+                WorkoutPageContent(vm, pages[index], current = index == pagerState.currentPage, onInfo = { infoKey = it })
             } else {
                 LaunchedEffect(Unit) {
                     snapshotFlow { pagerState.isScrollInProgress }.first { !it }
@@ -342,7 +342,6 @@ private fun WorkoutPageContent(
     page: WorkoutPage,
     current: Boolean,
     onInfo: (key: String) -> Unit,
-    onAdd: () -> Unit,
 ) {
     val fresh by vm.page(page).collectAsStateWithLifecycle()
     // A planned page turns into a saved one on its first write; keep showing the old data until the new flow loads.
@@ -412,20 +411,6 @@ private fun WorkoutPageContent(
             }
         }
         if ((drop.index ?: -1) >= exercises.size) dropGap()
-        item(key = "add", contentType = 1) {
-            Row(
-                Modifier
-                    .animateItem()
-                    .fillMaxWidth()
-                    .clip(ExpandedCardShape)
-                    .clickable(onClick = onAdd)
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = Dimens.Inset),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.add_exercise), style = MaterialTheme.typography.titleMedium, color = LiftbookColors.TextTertiary)
-            }
-        }
     }
 }
 
