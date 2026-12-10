@@ -71,7 +71,7 @@ Takeaways for a personal app:
 
 Training is a full-body program done 3 times a week, so the home screen pages by **workout**, not by week.
 
-- `HorizontalPager` of workouts, paged by swiping the header bar (no arrow buttons). Opens on today's (or the next planned) workout. Long-press the header or re-tap the *Workout* tab to jump back to today.
+- `HorizontalPager` of workouts, paged by swiping the header bar (no arrow buttons). Opens on today's (or the next planned) workout. Program days rotate in order (A, B, C, A...): the next planned day is the one after the most recent workout's day, whichever weekday it falls on. Long-press the header or re-tap the *Workout* tab to jump back to today.
 - **Header**: one small, quiet line: the date and a running workout number (`Wed, Dec 9 · workout 14`), plus the overflow menu. The number counts every stored workout, so it doesn't depend on which weekday a training week starts. The date is tinted when not viewing today.
 - **Exercise list** styled like the original table: one rounded surface, one row per exercise with name, muscle subtitle and `3 × 8` target (a range like `3 × 6-8` when the template has one). While in progress the target turns into `2 / 3`; when all sets are done it becomes a check mark.
 - **Log the whole exercise in one tap**: tapping the target logs all its sets with the prefilled values, with an Undo snackbar ("Bench Press logged · Undo").
@@ -93,7 +93,7 @@ Entered from the overflow menu (*Edit program*); a check icon button in the head
 - Drag handle on each row, long-press to reorder (`sh.calvin.reorderable`).
 - Tap a row to open the edit sheet: sets and rep range steppers, set types (one chip per set, tap cycles warm-up / working / drop / failure), swipe step (1 / 2.5 / 5 / 10 kg), bar weight (bar exercises only), note, Swap, scope (This workout only / All following), Save.
 - **Swap exercise**: a full-screen picker with search; same-muscle exercises first, others below, disliked or Not in my gym exercises hidden, liked ones first (with a count). Scope choice and "Swap to X" at the bottom.
-- Add exercise; remove one by swiping its row right-to-left (Undo snackbar, no trash icon). Add / remove program day is deferred until an A/B rotation is needed.
+- Add exercise; remove one by swiping its row right-to-left (Undo snackbar, no trash icon). Adding or removing a program day goes through a Markdown import for now (one `##` section per day, matched by position).
 - Scope on save: "This workout only" vs "All following workouts". Default: all following. Past workouts only offer "This workout only".
 - Reorder, add and remove use the default scope; each shows an Undo snackbar that restores the exact rows and logs.
 - "All following" edits the template and, if today's workout is already stored, that workout too. A swapped exercise drops the old exercise's logs from that workout.
@@ -193,7 +193,7 @@ Rules:
 - Exercises are matched by name or alias (case-insensitive, singular or plural). Unknown names create a custom exercise, and the diff preview flags close matches ("new exercise - did you mean Bench Press?").
 - Import shows a **diff preview** (added / removed / changed exercises and sets) before applying, with undo.
 - Parse errors report the line number and keep the existing data untouched.
-- A program import replaces the template; an exercise whose note line is missing keeps its current note (`- note:` with nothing after it clears it). A week import only adds workouts on dates that have none, so logged history is never overwritten.
+- A program import replaces the template day by day, matched by position: extra `##` sections add days, missing ones remove days (past workouts keep their logs). With more than one day, the diff preview prefixes each change with its day; an exercise whose note line is missing keeps its current note (`- note:` with nothing after it clears it). A week import only adds workouts on dates that have none, so logged history is never overwritten.
 - Markdown is lossy (no IDs or timestamps). Android Auto Backup of the DB is the full-fidelity backup.
 - Round-trip unit tests: `export(import(md)) == md` for canonical input.
 
@@ -318,7 +318,9 @@ MVP = milestones 1-3 plus Markdown export. That already replaces the table in th
 
 ### Seed program (first gym session)
 
-One program, "Full Body", day "Workout A", 24 working sets. The values from the first session are seeded as a logged workout dated 2026-12-09, so prefill starts from real numbers. Its set times are unknown, so the session duration is unknown.
+One program, "Full Body", with three rotating days. Existing installs get days B and C (and their new library exercises) once, through a seed version kept in settings, and only if the program still has a single day.
+
+Workout A, 24 working sets. The values from the first session are seeded as a logged workout dated 2026-12-09, so prefill starts from real numbers. Its set times are unknown, so the session duration is unknown.
 
 | # | Exercise | Muscles | Sets × reps | Logged | Swipe step | Note |
 |---|---|---|---|---|---|---|
@@ -330,6 +332,35 @@ One program, "Full Body", day "Workout A", 24 working sets. The values from the 
 | 6 | EZ-Bar Curl | Biceps | 3 × 12 | 20 kg | 2.5 kg | |
 | 7 | Cable Triceps Pushdown | Triceps | 3 × 12 | 32 kg | 2.5 kg | |
 | 8 | Standing Calf Raise | Calves | 3 × 12 | 80 kg | 5 kg | Machine starting resistance: 43 kg |
+
+Workout B (back, shoulders, hamstrings), 23 working sets.
+
+| # | Exercise | Muscles | Sets × reps | Note |
+|---|---|---|---|---|
+| 1 | Romanian Deadlift | Hamstrings, glutes | 3 × 8-10 | |
+| 2 | Lat Pulldown | Lats | 3 × 8-12 | Or pull-ups |
+| 3 | Incline Dumbbell Press | Upper chest | 3 × 8-12 | |
+| 4 | Leg Press | Quads, glutes | 3 × 10-12 | |
+| 5 | Seated Dumbbell Press | Front delts | 2 × 8-12 | |
+| 6 | Reverse Pec Deck | Rear delts | 2 × 12-20 | |
+| 7 | Hammer Curl | Biceps, forearms | 2 × 10-12 | |
+| 8 | Seated Calf Raise | Calves | 3 × 12-20 | |
+| 9 | Cable Crunch | Abs | 2 × 12-15 | |
+
+Workout C (balanced, arms and isolation), 25 working sets.
+
+| # | Exercise | Muscles | Sets × reps | Note |
+|---|---|---|---|---|
+| 1 | Bulgarian Split Squat | Quads, glutes | 3 × 8-12 | |
+| 2 | Machine Chest Press | Chest | 3 × 10-12 | Or dumbbell bench press |
+| 3 | Seated Cable Row | Upper back, lats | 3 × 10-12 | |
+| 4 | Neutral-Grip Lat Pulldown | Lats | 2 × 10-12 | |
+| 5 | Machine Leg Curl | Hamstrings | 3 × 10-15 | |
+| 6 | Cable Lateral Raise | Side delts | 3 × 12-20 | |
+| 7 | Preacher Curl | Biceps | 2 × 10-12 | |
+| 8 | Overhead Triceps Extension | Triceps | 2 × 10-15 | |
+| 9 | Reverse Wrist Curl | Forearms | 2 × 12-20 | |
+| 10 | Standing Calf Raise | Calves | 2 × 15-20 | |
 
 ## 8. Risks
 

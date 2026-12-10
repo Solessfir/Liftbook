@@ -6,6 +6,7 @@ import app.liftbook.data.db.ExerciseTagEntity
 import app.liftbook.data.db.FocusNoteEntity
 import app.liftbook.data.db.FocusRow
 import app.liftbook.data.db.LiftbookDatabase
+import app.liftbook.data.db.ProgramDayEntity
 import app.liftbook.data.db.ProgramExerciseEntity
 import app.liftbook.data.db.SetLogEntity
 import app.liftbook.data.db.TagEntity
@@ -25,6 +26,7 @@ import app.liftbook.data.markdown.ReportWeeks
 import app.liftbook.data.markdown.ReportWorkout
 import app.liftbook.data.markdown.aiReport
 import app.liftbook.data.markdown.normalizeName
+import app.liftbook.data.markdown.inDay
 import app.liftbook.data.markdown.programDiff
 import app.liftbook.data.markdown.suggestName
 import app.liftbook.data.model.Equipment
@@ -89,11 +91,10 @@ class TransferRepository(
     suspend fun programDoc(): MdDoc.Program {
         seeder.ensureSeeded()
         val program = dao.activeProgram()
-        val day = program?.let { dao.firstDay(it.id) }
+        val days = program?.let { dao.days(it.id) }.orEmpty()
         val exercises = dao.exercises().associateBy { it.id }
         val tags = dao.exerciseTags().groupBy { it.exerciseId }
-        val rows = day?.let { db.programDao().dayRows(it.id) }.orEmpty()
-        val list = rows.map { row ->
+        val mdDays = days.map { day -> MdDay(day.name, db.programDao().dayRows(day.id).map { row ->
             val e = exercises.getValue(row.exerciseId)
             MdExercise(
                 name = e.name,
@@ -107,8 +108,8 @@ class TransferRepository(
                 setTypes = row.setTypes.takeUnless { t -> t.all { it == SetType.Working } },
                 note = row.note,
             )
-        }
-        return MdDoc.Program(program?.name ?: "Program", listOf(MdDay(day?.name ?: "Workout", list)))
+        }) }
+        return MdDoc.Program(program?.name ?: "Program", mdDays.ifEmpty { listOf(MdDay("Workout", emptyList())) })
     }
 
     /** Week files, oldest first; [from] limits them to weeks on or after that date. */
@@ -188,7 +189,6 @@ class TransferRepository(
 
         if (programs.size > 1) warnings += "Only the first program block is used."
         val program = programs.firstOrNull()
-        if (program != null && program.days.size > 1) warnings += "Only the first day (${program.days.first().name}) is used."
 
         val newExercises = LinkedHashMap<String, String?>()
         fun checkNew(e: MdExercise) {
@@ -200,20 +200,23 @@ class TransferRepository(
         var changes = emptyList<ProgramChange>()
         var rename: String? = null
         if (program != null) {
-            val day = program.days.first()
-            day.exercises.forEach { e ->
+            program.days.flatMap { it.exercises }.forEach { e ->
                 checkNew(e)
                 val known = resolver.find(e.name)
                 if (known != null && (known.rating < 0 || known.id in unavailable)) {
                     warnings += "Line ${e.line}: ${known.name} is marked as disliked or not in your gym."
                 }
             }
-            val current = programDoc()
-            val currentList = current.days.first().exercises
-            changes = programDiff(
-                currentList.map { it.diffRow(resolver) },
-                keptNotes(day.exercises, currentList, resolver).map { it.diffRow(resolver) },
-            )
+            val current = programDoc().days
+            val multiple = maxOf(current.size, program.days.size) > 1
+            // Days are matched by position: the first imported day replaces the first day, and so on.
+            changes = (0 until maxOf(current.size, program.days.size)).flatMap { i ->
+                val old = current.getOrNull(i)?.exercises.orEmpty()
+                val new = program.days.getOrNull(i)?.exercises.orEmpty()
+                val label = (program.days.getOrNull(i) ?: current[i]).name
+                programDiff(old.map { it.diffRow(resolver) }, keptNotes(new, old, resolver).map { it.diffRow(resolver) })
+                    .map { if (multiple) it.inDay(label) else it }
+            }
             val currentName = dao.activeProgram()?.name
             if (program.name != currentName) rename = program.name
         }
@@ -252,40 +255,55 @@ class TransferRepository(
 
         preview.plan.program?.let { program ->
             val active = dao.activeProgram() ?: return@let
-            val day = dao.firstDay(active.id) ?: return@let
-            val oldRows = db.programDao().dayRows(day.id)
+            val days = dao.days(active.id)
+            val current = programDoc().days
             val oldName = active.name
-            val oldDay = day.name
-            val newDay = program.days.first()
-            val currentList = programDoc().days.first().exercises
-            val rows = keptNotes(newDay.exercises, currentList, resolver).mapIndexed { i, e ->
-                val ex = resolver.findOrCreate(e)
-                val increment = e.incrementGrams ?: ex.incrementGrams
-                val howTo = e.howTo ?: ex.howToUrl
-                if (increment != ex.incrementGrams || howTo != ex.howToUrl) {
-                    dao.updateExercise(ex.id, increment, howTo)
-                    undo += { dao.updateExercise(ex.id, ex.incrementGrams, ex.howToUrl) }
-                }
-                addTags(ex.id, e.tags, undo)
-                ProgramExerciseEntity(
-                    dayId = day.id,
-                    exerciseId = ex.id,
-                    position = i,
-                    repMin = e.repMin,
-                    repMax = e.repMax,
-                    setTypes = e.setTypes ?: List(e.sets) { SetType.Working },
-                    note = e.note?.ifBlank { null },
-                )
-            }
-            db.programDao().clearDay(day.id)
-            db.programDao().insertExercises(rows)
             dao.renameProgram(active.id, program.name)
-            dao.renameDay(day.id, newDay.name)
-            undo += {
-                db.programDao().clearDay(day.id)
-                db.programDao().insertExercises(oldRows)
-                dao.renameProgram(active.id, oldName)
-                dao.renameDay(day.id, oldDay)
+            undo += { dao.renameProgram(active.id, oldName) }
+            program.days.forEachIndexed { i, newDay ->
+                val existing = days.getOrNull(i)
+                val dayId = existing?.id ?: db.programDao().insertDay(ProgramDayEntity(programId = active.id, position = i, name = newDay.name))
+                val oldRows = existing?.let { db.programDao().dayRows(it.id) }.orEmpty()
+                val rows = keptNotes(newDay.exercises, current.getOrNull(i)?.exercises.orEmpty(), resolver).mapIndexed { n, e ->
+                    val ex = resolver.findOrCreate(e)
+                    val increment = e.incrementGrams ?: ex.incrementGrams
+                    val howTo = e.howTo ?: ex.howToUrl
+                    if (increment != ex.incrementGrams || howTo != ex.howToUrl) {
+                        dao.updateExercise(ex.id, increment, howTo)
+                        undo += { dao.updateExercise(ex.id, ex.incrementGrams, ex.howToUrl) }
+                    }
+                    addTags(ex.id, e.tags, undo)
+                    ProgramExerciseEntity(
+                        dayId = dayId,
+                        exerciseId = ex.id,
+                        position = n,
+                        repMin = e.repMin,
+                        repMax = e.repMax,
+                        setTypes = e.setTypes ?: List(e.sets) { SetType.Working },
+                        note = e.note?.ifBlank { null },
+                    )
+                }
+                db.programDao().clearDay(dayId)
+                db.programDao().insertExercises(rows)
+                if (existing != null) {
+                    dao.renameDay(dayId, newDay.name)
+                    undo += {
+                        db.programDao().clearDay(dayId)
+                        db.programDao().insertExercises(oldRows)
+                        dao.renameDay(dayId, existing.name)
+                    }
+                } else {
+                    undo += { dao.deleteDay(dayId) }
+                }
+            }
+            // Days the import no longer has. Past workouts keep their logs; only their day link clears.
+            for (day in days.drop(program.days.size)) {
+                val oldRows = db.programDao().dayRows(day.id)
+                dao.deleteDay(day.id)
+                undo += {
+                    val id = db.programDao().insertDay(day.copy(id = 0))
+                    db.programDao().insertExercises(oldRows.map { it.copy(id = 0, dayId = id) })
+                }
             }
         }
 

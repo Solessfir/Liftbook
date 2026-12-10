@@ -3,6 +3,7 @@ package app.liftbook.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.liftbook.ui.workout.DefaultPlatesGrams
@@ -20,6 +21,13 @@ class SettingsStore(private val context: Context) {
     private val backupKey = stringPreferencesKey("backup_folder")
     private val healthKey = booleanPreferencesKey("health_connect")
     private val platesKey = stringPreferencesKey("plates")
+    private val seedKey = intPreferencesKey("seed_version")
+
+    suspend fun seedVersionNow(): Int = context.settings.data.first()[seedKey] ?: 1
+
+    suspend fun setSeedVersion(version: Int) {
+        context.settings.edit { it[seedKey] = version }
+    }
 
     val backupFolder: Flow<String?> = context.settings.data.map { it[backupKey] }
 

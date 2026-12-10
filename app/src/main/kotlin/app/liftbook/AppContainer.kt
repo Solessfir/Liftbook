@@ -30,7 +30,7 @@ class AppContainer(context: Context) {
             .build()
     }
 
-    private val seeder by lazy { Seeder(database, benchHistory = appContext.packageName.endsWith(".bench")) }
+    private val seeder by lazy { Seeder(database, settings, benchHistory = appContext.packageName.endsWith(".bench")) }
 
     val programRepository by lazy { ProgramRepository(database, seeder) }
 

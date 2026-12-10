@@ -1,6 +1,7 @@
 package app.liftbook.data.seed
 
 import androidx.room3.withWriteTransaction
+import app.liftbook.data.SettingsStore
 import app.liftbook.data.db.LiftbookDatabase
 import app.liftbook.data.db.ProgramDayEntity
 import app.liftbook.data.db.ProgramEntity
@@ -17,10 +18,15 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Fills an empty database with the exercise library and the starting program. [benchHistory] adds
- * weeks of earlier workouts, only in the benchmark build, so pager and history paths have data.
+ * Fills an empty database with the exercise library and the starting program, and tops up older
+ * installs once per [SeedVersion]. [benchHistory] adds weeks of earlier workouts, only in the
+ * benchmark build, so pager and history paths have data.
  */
-class Seeder(private val db: LiftbookDatabase, private val benchHistory: Boolean = false) {
+class Seeder(
+    private val db: LiftbookDatabase,
+    private val settings: SettingsStore,
+    private val benchHistory: Boolean = false,
+) {
     private val mutex = Mutex()
 
     @Volatile
@@ -30,45 +36,67 @@ class Seeder(private val db: LiftbookDatabase, private val benchHistory: Boolean
         if (done) return
         mutex.withLock {
             if (done) return
+            val version = settings.seedVersionNow()
             db.withWriteTransaction {
-                val exercises = db.exerciseDao()
-                if (exercises.count() == 0) {
-                    val ids = exercises.insertAll(seedExercises)
-                    val idByName = seedExercises.zip(ids) { e, id -> e.name to id }.toMap()
-                    db.tagDao().insert(TagEntity(name = "Not in my gym", kind = TagKind.Unavailable))
-
-                    val programs = db.programDao()
-                    val programId = programs.insertProgram(ProgramEntity(name = "Full Body", isActive = true))
-                    val dayId = programs.insertDay(ProgramDayEntity(programId = programId, position = 0, name = "Workout A"))
-                    programs.insertExercises(
-                        seedProgram.mapIndexed { i, item ->
-                            ProgramExerciseEntity(
-                                dayId = dayId,
-                                exerciseId = idByName.getValue(item.name),
-                                position = i,
-                                repMin = item.reps,
-                                repMax = item.reps,
-                                setTypes = List(item.sets) { SetType.Working },
-                                note = item.note,
-                            )
-                        }
-                    )
-                    if (benchHistory) {
-                        for (daysBack in BenchHistoryDays) seedWorkout(dayId, idByName, seedLoggedDate.minusDays(daysBack))
-                    }
-                    seedWorkout(dayId, idByName, seedLoggedDate)
-                }
+                if (db.exerciseDao().count() == 0) seedFresh()
+                else if (version < SeedVersion) topUp()
             }
+            if (version < SeedVersion) settings.setSeedVersion(SeedVersion)
             done = true
         }
     }
 
+    private suspend fun seedFresh() {
+        val ids = db.exerciseDao().insertAll(seedExercises)
+        val idByName = seedExercises.zip(ids) { e, id -> e.name to id }.toMap()
+        db.tagDao().insert(TagEntity(name = "Not in my gym", kind = TagKind.Unavailable))
+        val programId = db.programDao().insertProgram(ProgramEntity(name = "Full Body", isActive = true))
+        val dayIds = seedDays.mapIndexed { i, day -> insertDay(programId, i, day, idByName) }
+        val first = seedDays.first()
+        if (benchHistory) {
+            for (daysBack in BenchHistoryDays) seedWorkout(dayIds.first(), first, idByName, seedLoggedDate.minusDays(daysBack))
+        }
+        seedWorkout(dayIds.first(), first, idByName, seedLoggedDate)
+    }
+
+    /** Version 2: library additions, and days B and C for a program that still has only its first day. */
+    private suspend fun topUp() {
+        val existing = db.exerciseDao().names().associateBy { it.name.lowercase() }
+        val missing = seedExercises.filter { it.name.lowercase() !in existing }
+        val newIds = if (missing.isEmpty()) emptyList() else db.exerciseDao().insertAll(missing)
+        val idByName = existing.values.associate { it.name to it.id } + missing.zip(newIds) { e, id -> e.name to id }
+        val program = db.programDao().activeProgramId() ?: return
+        val days = db.programDao().dayCount(program)
+        if (days == 1) {
+            seedDays.drop(1).forEachIndexed { i, day -> insertDay(program, i + 1, day, idByName) }
+        }
+    }
+
+    private suspend fun insertDay(programId: Long, position: Int, day: SeedDay, idByName: Map<String, Long>): Long {
+        val programs = db.programDao()
+        val dayId = programs.insertDay(ProgramDayEntity(programId = programId, position = position, name = day.name))
+        programs.insertExercises(
+            day.items.mapIndexed { i, item ->
+                ProgramExerciseEntity(
+                    dayId = dayId,
+                    exerciseId = idByName.getValue(item.name),
+                    position = i,
+                    repMin = item.repMin,
+                    repMax = item.repMax,
+                    setTypes = List(item.sets) { SetType.Working },
+                    note = item.note,
+                )
+            }
+        )
+        return dayId
+    }
+
     /** The first real gym session, so prefill starts from what was actually lifted. */
-    private suspend fun seedWorkout(dayId: Long, idByName: Map<String, Long>, date: LocalDate) {
+    private suspend fun seedWorkout(dayId: Long, day: SeedDay, idByName: Map<String, Long>, date: LocalDate) {
         val workouts = db.workoutDao()
         val workoutId = workouts.insertWorkout(WorkoutEntity(date = date, dayId = dayId, position = 0))
         val at = date.atStartOfDay(ZoneId.systemDefault()).toInstant()
-        seedProgram.forEachIndexed { i, item ->
+        day.items.forEachIndexed { i, item ->
             val exerciseId = idByName.getValue(item.name)
             val sets = List(item.sets) { SetType.Working }
             val workoutExerciseId = workouts.insertExercise(
@@ -76,20 +104,21 @@ class Seeder(private val db: LiftbookDatabase, private val benchHistory: Boolean
                     workoutId = workoutId,
                     exerciseId = exerciseId,
                     position = i,
-                    repMin = item.reps,
-                    repMax = item.reps,
+                    repMin = item.repMin,
+                    repMax = item.repMax,
                     setTypes = sets,
                     note = item.note,
                 )
             )
+            val grams = item.loggedKg?.let { (it * 1000).toInt() } ?: return@forEachIndexed
             workouts.insertSets(
                 sets.mapIndexed { n, type ->
                     SetLogEntity(
                         workoutExerciseId = workoutExerciseId,
                         exerciseId = exerciseId,
                         position = n,
-                        weightGrams = (item.loggedKg * 1000).toInt(),
-                        reps = item.reps,
+                        weightGrams = grams,
+                        reps = item.repMin,
                         type = type,
                         completedAt = at,
                     )
@@ -98,6 +127,9 @@ class Seeder(private val db: LiftbookDatabase, private val benchHistory: Boolean
         }
     }
 }
+
+/** Bumped when [Seeder.topUp] has something new for existing installs. */
+private const val SeedVersion = 2
 
 /** Mon/Wed/Fri-like spacing over four weeks before the first logged session. */
 private val BenchHistoryDays = listOf(30L, 28L, 26L, 23L, 21L, 19L, 16L, 14L, 12L, 9L, 7L, 5L, 2L)

@@ -44,8 +44,11 @@ interface TransferDao {
     @Query("SELECT * FROM program WHERE isActive LIMIT 1")
     suspend fun activeProgram(): ProgramEntity?
 
-    @Query("SELECT * FROM program_day WHERE programId = :programId ORDER BY position LIMIT 1")
-    suspend fun firstDay(programId: Long): ProgramDayEntity?
+    @Query("SELECT * FROM program_day WHERE programId = :programId ORDER BY position")
+    suspend fun days(programId: Long): List<ProgramDayEntity>
+
+    @Query("DELETE FROM program_day WHERE id = :id")
+    suspend fun deleteDay(id: Long)
 
     @Query("UPDATE program SET name = :name WHERE id = :id")
     suspend fun renameProgram(id: Long, name: String)

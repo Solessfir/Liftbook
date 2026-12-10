@@ -78,6 +78,7 @@ internal val seedExercises: List<ExerciseEntity> = listOf(
     ex("One-Arm Dumbbell Row", Dumbbell, 2.0, listOf(Lats, UpperBack), listOf(Biceps)),
     ex("Seated Cable Row", Cable, 5.0, listOf(UpperBack, Lats), listOf(Biceps)),
     ex("Lat Pulldown", Cable, 5.0, listOf(Lats), listOf(Biceps), listOf("Тяга верхнего блока")),
+    ex("Neutral-Grip Lat Pulldown", Cable, 5.0, listOf(Lats), listOf(Biceps, UpperBack), listOf("Close-Grip Lat Pulldown")),
     ex("Pull-up", Bodyweight, 2.5, listOf(Lats), listOf(Biceps, UpperBack), listOf("Подтягивания")),
     ex("Face Pull", Cable, 2.5, listOf(RearDelts), listOf(UpperBack)),
     ex("Barbell Shrug", Barbell, 5.0, listOf(Traps)),
@@ -93,6 +94,8 @@ internal val seedExercises: List<ExerciseEntity> = listOf(
     ex("Barbell Curl", Barbell, 2.5, listOf(Biceps), listOf(Forearms)),
     ex("Dumbbell Curl", Dumbbell, 1.0, listOf(Biceps)),
     ex("Hammer Curl", Dumbbell, 1.0, listOf(Biceps, Forearms)),
+    ex("Preacher Curl", EzBar, 2.5, listOf(Biceps), aliases = listOf("Scott Curl")),
+    ex("Reverse Wrist Curl", Dumbbell, 1.0, listOf(Forearms), aliases = listOf("Wrist Extension")),
     ex("Cable Triceps Pushdown", Cable, 2.5, listOf(Triceps), aliases = listOf("Triceps Pushdown", "Разгибание на блоке")),
     ex("Overhead Triceps Extension", Cable, 2.5, listOf(Triceps)),
     ex("Skull Crusher", EzBar, 2.5, listOf(Triceps)),
@@ -107,22 +110,59 @@ internal val seedExercises: List<ExerciseEntity> = listOf(
 internal data class SeedProgramItem(
     val name: String,
     val sets: Int,
-    val reps: Int,
+    val repMin: Int,
+    val repMax: Int = repMin,
     val note: String? = null,
-    /** First logged workout: weight per set, every set at [reps]. */
-    val loggedKg: Double,
+    /** First logged workout: weight per set, every set at [repMin]. Only Workout A has one. */
+    val loggedKg: Double? = null,
 )
 
-/** Full Body, Workout A, with the values from the first logged gym session. */
-internal val seedProgram: List<SeedProgramItem> = listOf(
-    SeedProgramItem("Barbell Squat", 3, 8, loggedKg = 100.0),
-    SeedProgramItem("Bench Press", 3, 10, loggedKg = 80.0),
-    SeedProgramItem("Chest-Supported Row", 3, 8, loggedKg = 110.0),
-    SeedProgramItem("Machine Leg Curl", 3, 12, loggedKg = 80.0),
-    SeedProgramItem("Dumbbell Lateral Raise", 3, 12, loggedKg = 5.0),
-    SeedProgramItem("EZ-Bar Curl", 3, 12, loggedKg = 20.0),
-    SeedProgramItem("Cable Triceps Pushdown", 3, 12, loggedKg = 32.0),
-    SeedProgramItem("Standing Calf Raise", 3, 12, note = "Machine starting resistance: 43 kg", loggedKg = 80.0),
+internal data class SeedDay(val name: String, val items: List<SeedProgramItem>)
+
+/** Full Body A, B and C, rotated in order. A carries the values from the first logged gym session. */
+internal val seedDays: List<SeedDay> = listOf(
+    SeedDay(
+        "Workout A",
+        listOf(
+            SeedProgramItem("Barbell Squat", 3, 8, loggedKg = 100.0),
+            SeedProgramItem("Bench Press", 3, 10, loggedKg = 80.0),
+            SeedProgramItem("Chest-Supported Row", 3, 8, loggedKg = 110.0),
+            SeedProgramItem("Machine Leg Curl", 3, 12, loggedKg = 80.0),
+            SeedProgramItem("Dumbbell Lateral Raise", 3, 12, loggedKg = 5.0),
+            SeedProgramItem("EZ-Bar Curl", 3, 12, loggedKg = 20.0),
+            SeedProgramItem("Cable Triceps Pushdown", 3, 12, loggedKg = 32.0),
+            SeedProgramItem("Standing Calf Raise", 3, 12, note = "Machine starting resistance: 43 kg", loggedKg = 80.0),
+        ),
+    ),
+    SeedDay(
+        "Workout B",
+        listOf(
+            SeedProgramItem("Romanian Deadlift", 3, 8, 10),
+            SeedProgramItem("Lat Pulldown", 3, 8, 12, note = "Or pull-ups"),
+            SeedProgramItem("Incline Dumbbell Press", 3, 8, 12),
+            SeedProgramItem("Leg Press", 3, 10, 12),
+            SeedProgramItem("Seated Dumbbell Press", 2, 8, 12),
+            SeedProgramItem("Reverse Pec Deck", 2, 12, 20),
+            SeedProgramItem("Hammer Curl", 2, 10, 12),
+            SeedProgramItem("Seated Calf Raise", 3, 12, 20),
+            SeedProgramItem("Cable Crunch", 2, 12, 15),
+        ),
+    ),
+    SeedDay(
+        "Workout C",
+        listOf(
+            SeedProgramItem("Bulgarian Split Squat", 3, 8, 12),
+            SeedProgramItem("Machine Chest Press", 3, 10, 12, note = "Or dumbbell bench press"),
+            SeedProgramItem("Seated Cable Row", 3, 10, 12),
+            SeedProgramItem("Neutral-Grip Lat Pulldown", 2, 10, 12),
+            SeedProgramItem("Machine Leg Curl", 3, 10, 15),
+            SeedProgramItem("Cable Lateral Raise", 3, 12, 20),
+            SeedProgramItem("Preacher Curl", 2, 10, 12),
+            SeedProgramItem("Overhead Triceps Extension", 2, 10, 15),
+            SeedProgramItem("Reverse Wrist Curl", 2, 12, 20),
+            SeedProgramItem("Standing Calf Raise", 2, 15, 20),
+        ),
+    ),
 )
 
 /** Date of the first logged session. Its set times are unknown, so they share one instant. */

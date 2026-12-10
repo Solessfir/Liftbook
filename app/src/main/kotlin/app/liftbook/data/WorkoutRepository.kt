@@ -82,6 +82,17 @@ class WorkoutRepository(
 
     fun doneDates(): Flow<List<LocalDate>> = dao.doneDates()
 
+    /**
+     * The program day for the next workout: the one after the last workout's day, wrapping around,
+     * so A, B, C rotate whichever weekdays they fall on.
+     */
+    fun plannedDayId(): Flow<Long?> =
+        combine(db.programDao().activeDayIds(), dao.lastDayId()) { days, last -> nextDay(days, last) }
+            .onStart { seeder.ensureSeeded() }
+            .distinctUntilChanged()
+
+    private suspend fun plannedDayIdNow(): Long? = nextDay(db.programDao().activeDayIdsNow(), dao.lastDayIdNow())
+
     fun page(page: WorkoutPage): Flow<PageData> {
         val exercises: Flow<List<PageExercise>>
         val logs: Flow<List<SetLogEntity>>
@@ -100,7 +111,9 @@ class WorkoutRepository(
                 feel = dao.feel(page.workoutId)
             }
             is WorkoutPage.Planned -> {
-                exercises = db.programDao().activeDayExercises().onStart { seeder.ensureSeeded() }.map { rows ->
+                exercises = plannedDayId().flatMapLatest { id ->
+                    if (id == null) flowOf(emptyList()) else db.programDao().dayExercises(id)
+                }.map { rows ->
                     rows.map {
                         PageExercise(
                             null, it.exerciseId, it.name, it.primaryMuscles, it.equipment, it.incrementGrams,
@@ -138,7 +151,7 @@ class WorkoutRepository(
         }
 
     private suspend fun createFromTemplate(date: LocalDate, exercises: List<PageExercise>): Pair<Long, List<Long>> {
-        val dayId = db.programDao().activeDayId()
+        val dayId = plannedDayIdNow()
         val workoutId = dao.insertWorkout(WorkoutEntity(date = date, dayId = dayId, position = dao.countOn(date)))
         val ids = exercises.map {
             dao.insertExercise(
@@ -245,7 +258,7 @@ class WorkoutRepository(
                 var dayRows: List<ProgramExerciseEntity>? = null
                 if (scope == EditScope.Following) {
                     val programDao = db.programDao()
-                    val id = (page as? WorkoutPage.Saved)?.let { dao.workout(it.workoutId)?.dayId } ?: programDao.activeDayId()
+                    val id = (page as? WorkoutPage.Saved)?.let { dao.workout(it.workoutId)?.dayId } ?: plannedDayIdNow()
                     val rows = id?.let { programDao.dayRows(it) }.orEmpty()
                     val mapped = edit.mappedTo(exercises.map { it.exerciseId }, rows.map { it.exerciseId })
                     if (id != null && mapped != null) {
@@ -353,3 +366,8 @@ internal fun PlanEdit.mappedTo(shown: List<Long>, other: List<Long>): PlanEdit? 
 private const val DefaultSets = 3
 private const val DefaultRepMin = 8
 private const val DefaultRepMax = 12
+
+internal fun nextDay(days: List<Long>, last: Long?): Long? {
+    val i = days.indexOf(last)
+    return if (i < 0) days.firstOrNull() else days[(i + 1) % days.size]
+}

@@ -17,6 +17,14 @@ sealed interface ProgramChange {
     }
 }
 
+/** Prefixes the exercise with its program day, for programs with more than one day. */
+fun ProgramChange.inDay(day: String): ProgramChange = when (this) {
+    is ProgramChange.Added -> copy(name = "$day · $name")
+    is ProgramChange.Removed -> copy(name = "$day · $name")
+    is ProgramChange.Changed -> copy(name = "$day · $name")
+    ProgramChange.Reordered -> this
+}
+
 fun programDiff(current: List<DiffRow>, proposed: List<DiffRow>): List<ProgramChange> {
     val changes = ArrayList<ProgramChange>()
     val currentKeys = current.groupingBy { it.key }.eachCount()

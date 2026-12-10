@@ -86,6 +86,9 @@ interface ExerciseDao {
     @Query("SELECT COUNT(*) FROM exercise")
     suspend fun count(): Int
 
+    @Query("SELECT id, name FROM exercise")
+    suspend fun names(): List<ExerciseName>
+
     @Query(
         """
         SELECT e.id, e.name, e.primaryMuscles, e.rating,
@@ -133,14 +136,33 @@ interface ProgramDao {
                pe.position, pe.repMin, pe.repMax, pe.setTypes, pe.note
         FROM program_exercise pe
         JOIN exercise e ON e.id = pe.exerciseId
-        WHERE pe.dayId = (
-            SELECT d.id FROM program_day d JOIN program p ON p.id = d.programId
-            WHERE p.isActive ORDER BY d.position LIMIT 1
-        )
+        WHERE pe.dayId = :dayId
         ORDER BY pe.position
         """
     )
-    fun activeDayExercises(): Flow<List<PlannedExerciseRow>>
+    fun dayExercises(dayId: Long): Flow<List<PlannedExerciseRow>>
+
+    @Query(
+        """
+        SELECT d.id FROM program_day d JOIN program p ON p.id = d.programId
+        WHERE p.isActive ORDER BY d.position
+        """
+    )
+    fun activeDayIds(): Flow<List<Long>>
+
+    @Query(
+        """
+        SELECT d.id FROM program_day d JOIN program p ON p.id = d.programId
+        WHERE p.isActive ORDER BY d.position
+        """
+    )
+    suspend fun activeDayIdsNow(): List<Long>
+
+    @Query("SELECT id FROM program WHERE isActive LIMIT 1")
+    suspend fun activeProgramId(): Long?
+
+    @Query("SELECT COUNT(*) FROM program_day WHERE programId = :programId")
+    suspend fun dayCount(programId: Long): Int
 
     @Query("SELECT * FROM program_exercise WHERE dayId = :dayId ORDER BY position")
     suspend fun dayRows(dayId: Long): List<ProgramExerciseEntity>
@@ -153,6 +175,13 @@ interface ProgramDao {
 interface WorkoutDao {
     @Query("SELECT * FROM workout ORDER BY date, position")
     fun workouts(): Flow<List<WorkoutEntity>>
+
+    /** The program day of the most recent workout, which decides the next planned day. */
+    @Query("SELECT dayId FROM workout ORDER BY date DESC, position DESC LIMIT 1")
+    fun lastDayId(): Flow<Long?>
+
+    @Query("SELECT dayId FROM workout ORDER BY date DESC, position DESC LIMIT 1")
+    suspend fun lastDayIdNow(): Long?
 
     /** Dates of workouts with at least one logged set, for the week dots. */
     @Query(
@@ -259,3 +288,5 @@ interface WorkoutDao {
     @Insert
     suspend fun insertExercises(exercises: List<WorkoutExerciseEntity>): List<Long>
 }
+
+data class ExerciseName(val id: Long, val name: String)
