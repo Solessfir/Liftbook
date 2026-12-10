@@ -1,5 +1,20 @@
 package app.liftbook.ui.workout
 
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -249,10 +264,43 @@ private fun DragGrip() {
 
 private val RemoveWash = Color(0x40AC5859)
 
-/** Tap outside or back closes; the panel is glass over the dimmed list. */
+/** Tap outside, back or a swipe down closes; the panel is glass over the dimmed list. */
 @Composable
 internal fun BottomSheetOverlay(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     BackHandler(onBack = onDismiss)
+    val dismiss = rememberUpdatedState(onDismiss)
+    val scope = rememberCoroutineScope()
+    var drag by remember { mutableFloatStateOf(0f) }
+    var height by remember { mutableIntStateOf(0) }
+    val threshold = with(LocalDensity.current) { SheetDismissDistance.toPx() }
+    // The content scrolls, so the sheet takes what the scroll leaves over: pulling down past the
+    // top moves the sheet, pushing back up returns it before the content scrolls again.
+    val pull = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y >= 0f || drag <= 0f) return Offset.Zero
+                val used = maxOf(available.y, -drag)
+                drag += used
+                return Offset(0f, used)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+                drag += available.y
+                return Offset(0f, available.y)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (drag <= 0f) return Velocity.Zero
+                val close = drag > threshold || available.y > SheetDismissVelocity
+                scope.launch {
+                    animate(drag, if (close) height.toFloat() else 0f, available.y) { v, _ -> drag = v }
+                    if (close) dismiss.value()
+                }
+                return available
+            }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -263,10 +311,13 @@ internal fun BottomSheetOverlay(onDismiss: () -> Unit, content: @Composable () -
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
+                .offset { IntOffset(0, drag.roundToInt()) }
+                .onSizeChanged { height = it.height }
                 .fillMaxWidth()
                 .glass(LocalBackdrop.current, SheetShape, LiftbookColors.Glass, blur = 32.dp)
                 // Swallow taps so they don't reach the scrim.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .nestedScroll(pull)
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Dimens.Gutter, vertical = 16.dp),
@@ -277,6 +328,9 @@ internal fun BottomSheetOverlay(onDismiss: () -> Unit, content: @Composable () -
         }
     }
 }
+
+private val SheetDismissDistance = 96.dp
+private const val SheetDismissVelocity = 1500f
 
 private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
