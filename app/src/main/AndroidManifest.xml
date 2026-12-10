@@ -6,8 +6,9 @@
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
 
-    <!-- How-to videos open in a YouTube app when one is installed; package visibility needs them listed. -->
+    <!-- How-to videos open in NewPipe or a YouTube app when one is installed; package visibility needs them listed. -->
     <queries>
+        <package android:name="org.schabi.newpipe" />
         <package android:name="com.google.android.youtube" />
         <package android:name="anddea.youtube" />
         <package android:name="app.rvx.android.youtube" />

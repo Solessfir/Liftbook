@@ -49,17 +49,28 @@ import app.liftbook.ui.theme.LiftbookColors
 /** Official YouTube first, then ReVanced builds, as YouTube links open best in an app. */
 private val YouTubeApps = listOf("com.google.android.youtube", "anddea.youtube", "app.rvx.android.youtube", "app.revanced.android.youtube")
 
+/** Has no account, so how-to searches don't feed YouTube's recommendations. */
+private const val NewPipe = "org.schabi.newpipe"
+
 private fun openHowTo(context: Context, url: String) {
     val uri = url.toUri()
+    fun tryStart(intent: Intent): Boolean = try {
+        context.startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        // Not installed or disabled.
+        false
+    }
     if (uri.host.orEmpty().let { it.endsWith("youtube.com") || it == "youtu.be" }) {
-        for (app in YouTubeApps) {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(app))
-                return
-            } catch (_: ActivityNotFoundException) {
-                // Not installed or disabled: try the next one.
-            }
+        // NewPipe opens video links but not search links; it does search shared plain text.
+        val query = uri.takeIf { it.path == "/results" }?.getQueryParameter("search_query")
+        val newPipe = if (query != null) {
+            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, query)
+        } else {
+            Intent(Intent.ACTION_VIEW, uri)
         }
+        if (tryStart(newPipe.setPackage(NewPipe))) return
+        for (app in YouTubeApps) if (tryStart(Intent(Intent.ACTION_VIEW, uri).setPackage(app))) return
     }
     CustomTabsIntent.Builder()
         .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)

@@ -225,7 +225,11 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                 pages.take(pagerState.currentPage).count { it is WorkoutPage.Saved && it.date in done }
             }
             val currentDone = current is WorkoutPage.Saved && current.date in done
-            RoundDots(filled = roundFilled(doneBefore, currentDone, state.dayCount), total = state.dayCount)
+            RoundDots(
+                filled = roundFilled(doneBefore, currentDone, state.dayCount),
+                current = doneBefore % state.dayCount,
+                total = state.dayCount,
+            )
             Spacer(Modifier.weight(1f))
             Box {
                 var menu by remember { mutableStateOf(false) }
@@ -368,21 +372,24 @@ private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage, onInfo: 
 internal fun roundFilled(doneBefore: Int, currentDone: Boolean, days: Int): Int =
     if (currentDone) doneBefore % days + 1 else doneBefore % days
 
+/** [current] is the slot of the workout on screen, drawn larger whether it is done or not. */
 @Composable
-private fun RoundDots(filled: Int, total: Int) {
-    val description = stringResource(R.string.round_dots, filled, total)
+private fun RoundDots(filled: Int, current: Int, total: Int) {
+    val description = stringResource(R.string.round_dots, current + 1, total, filled)
     val on = LiftbookColors.Mark
     val off = LiftbookColors.TextTertiary
     Canvas(
         Modifier
-            .size(width = (total * 6 + (total - 1) * 4).dp, height = 6.dp)
+            .size(width = (total * 9 + (total - 1) * 3).dp, height = 9.dp)
             .semantics { contentDescription = description },
     ) {
-        val r = size.height / 2
-        val step = size.height + 4.dp.toPx()
+        val slot = size.height
+        val step = slot + 3.dp.toPx()
+        val stroke = 1.2.dp.toPx()
         repeat(total) { i ->
-            val c = Offset(r + i * step, r)
-            if (i < filled) drawCircle(on, r, c) else drawCircle(off, r - 0.6.dp.toPx(), c, style = Stroke(1.2.dp.toPx()))
+            val c = Offset(slot / 2 + i * step, slot / 2)
+            val r = if (i == current) slot / 2 else 3.dp.toPx()
+            if (i < filled) drawCircle(on, r, c) else drawCircle(off, r - stroke / 2, c, style = Stroke(stroke))
         }
     }
 }
