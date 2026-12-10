@@ -277,6 +277,13 @@ class WorkoutViewModel(
         edit(page, update, scope)
     }
 
+    fun setFeel(page: WorkoutPage, feel: Int) {
+        write {
+            val (workoutId, _) = materialized(page) ?: return@write
+            repository.setFeel(workoutId, feel)
+        }
+    }
+
     fun dismissFocus(note: FocusRow, name: String) {
         write {
             transfer.dismissFocus(note.id)

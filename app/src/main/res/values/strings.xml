@@ -229,4 +229,5 @@
         <item quantity="one">%1$d exercise</item>
         <item quantity="other">%1$d exercises</item>
     </plurals>
+    <string name="feel_prompt">How do you feel?</string>
 </resources>

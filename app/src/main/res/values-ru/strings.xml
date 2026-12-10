@@ -235,4 +235,5 @@
         <item quantity="many">%1$d упражнений</item>
         <item quantity="other">%1$d упражнения</item>
     </plurals>
+    <string name="feel_prompt">Как самочувствие?</string>
 </resources>

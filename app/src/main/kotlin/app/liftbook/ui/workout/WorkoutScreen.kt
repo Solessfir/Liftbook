@@ -419,6 +419,12 @@ private fun WorkoutPageContent(
                 )
             }
         }
+        // Asked once at the start of today's workout; picking a number answers it and it goes away.
+        if (ui.feel == null && exercises.isNotEmpty() && page.date == LocalDate.now()) {
+            item(key = "feel", contentType = 3) {
+                FeelPrompt(Modifier.animateItem()) { vm.setFeel(page, it) }
+            }
+        }
         exercises.forEachIndexed { i, ex ->
             if (drop.index == i) dropGap()
             item(key = ex.key, contentType = 0) {
@@ -456,6 +462,40 @@ private fun WorkoutPageContent(
             }
         }
         if ((drop.index ?: -1) >= exercises.size) dropGap()
+    }
+}
+
+@Composable
+private fun FeelPrompt(modifier: Modifier, onFeel: (Int) -> Unit) {
+    Column(modifier.padding(bottom = 12.dp)) {
+        Text(
+            text = stringResource(R.string.feel_prompt),
+            style = MaterialTheme.typography.labelMedium,
+            color = LiftbookColors.TextSecondary,
+            modifier = Modifier.padding(start = Dimens.Inset, top = 4.dp, bottom = 8.dp),
+        )
+        // Container 20 with 4 padding, so segments are 16: concentric.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(LiftbookColors.GlassOverlay)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            for (n in 1..10) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Button) { onFeel(n) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("$n", style = MaterialTheme.typography.labelLarge, color = LiftbookColors.TextSecondary, textAlign = TextAlign.Center)
+                }
+            }
+        }
     }
 }
 
