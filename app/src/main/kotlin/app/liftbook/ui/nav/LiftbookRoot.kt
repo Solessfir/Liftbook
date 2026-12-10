@@ -3,6 +3,7 @@ package app.liftbook.ui.nav
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -96,8 +98,18 @@ fun LiftbookRoot() {
     val hideOnScroll = remember(hideRange) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                navOffset.floatValue = (navOffset.floatValue - consumed.y).coerceIn(0f, hideRange)
+                // Pulling down at the top of a list shows it too: a short list never scrolls up.
+                val delta = consumed.y + available.y.coerceAtLeast(0f)
+                navOffset.floatValue = (navOffset.floatValue - delta).coerceIn(0f, hideRange)
                 return Offset.Zero
+            }
+
+            // A scroll never leaves the bar half hidden: it settles shown or hidden.
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                val from = navOffset.floatValue
+                val to = if (from < hideRange / 2) 0f else hideRange
+                if (from != to) animate(from, to) { value, _ -> navOffset.floatValue = value }
+                return Velocity.Zero
             }
         }
     }
