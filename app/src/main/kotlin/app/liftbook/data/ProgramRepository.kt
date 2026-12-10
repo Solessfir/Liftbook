@@ -64,8 +64,9 @@ class ProgramRepository(
 
     suspend fun renameDay(id: Long, name: String) = dao.renameDay(id, name)
 
-    /** Appends an empty day; [name] gets the day's letter (0 for A). */
+    /** Appends an empty day, or returns the empty one already there; [name] gets the day's letter (0 for A). */
     suspend fun addDay(programId: Long, name: (Int) -> String): Long = db.withWriteTransaction {
+        dao.emptyDays(programId).firstOrNull()?.let { return@withWriteTransaction it }
         val position = dao.nextDayPosition(programId)
         dao.insertDay(ProgramDayEntity(programId = programId, position = position, name = name(dao.days(programId).size)))
     }

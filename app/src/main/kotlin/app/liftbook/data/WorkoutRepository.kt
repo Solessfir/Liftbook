@@ -262,6 +262,7 @@ class WorkoutRepository(
                 }
                 var dayId: Long? = null
                 var dayRows: List<ProgramExerciseEntity>? = null
+                var prunedDay: ProgramDayEntity? = null
                 if (scope == EditScope.Following) {
                     val programDao = db.programDao()
                     val id = when (page) {
@@ -281,9 +282,15 @@ class WorkoutRepository(
                                 ProgramExerciseEntity(r.id, id, r.exerciseId, i, r.repMin, r.repMax, r.setTypes, r.note)
                             }
                         )
+                        // One empty workout in a program is enough: a second, never done, goes away.
+                        val day = programDao.day(id)
+                        if (plan.isEmpty() && day != null && programDao.emptyDays(day.programId).size > 1 && !programDao.hasWorkouts(id)) {
+                            programDao.deleteDay(id)
+                            prunedDay = day
+                        }
                     }
                 }
-                EditSnapshot(workoutId, created, workoutRows, logs, dayId, dayRows)
+                EditSnapshot(workoutId, created, workoutRows, logs, dayId, dayRows, prunedDay)
             }
         }
 
@@ -299,6 +306,7 @@ class WorkoutRepository(
                     dao.insertSets(snapshot.logs.orEmpty())
                 }
             }
+            snapshot.prunedDay?.let { db.programDao().insertDayEntity(it) }
             snapshot.dayId?.let { id ->
                 db.programDao().clearDay(id)
                 db.programDao().insertExercises(snapshot.dayRows.orEmpty())
@@ -326,6 +334,7 @@ class EditSnapshot internal constructor(
     internal val logs: List<SetLogEntity>?,
     internal val dayId: Long?,
     internal val dayRows: List<ProgramExerciseEntity>?,
+    internal val prunedDay: ProgramDayEntity? = null,
 )
 
 /** id 0 marks a row that doesn't exist yet. */

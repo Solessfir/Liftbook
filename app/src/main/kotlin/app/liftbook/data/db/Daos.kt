@@ -250,6 +250,21 @@ interface ProgramDao {
     @Insert
     suspend fun insertDays(days: List<ProgramDayEntity>)
 
+    @Insert
+    suspend fun insertDayEntity(day: ProgramDayEntity)
+
+    @Query(
+        """
+        SELECT d.id FROM program_day d
+        WHERE d.programId = :programId AND NOT EXISTS (SELECT 1 FROM program_exercise pe WHERE pe.dayId = d.id)
+        ORDER BY d.position
+        """
+    )
+    suspend fun emptyDays(programId: Long): List<Long>
+
+    @Query("SELECT EXISTS (SELECT 1 FROM workout WHERE dayId = :dayId)")
+    suspend fun hasWorkouts(dayId: Long): Boolean
+
     @Query("SELECT id, dayId FROM workout WHERE dayId IN (:dayIds)")
     suspend fun workoutsOf(dayIds: List<Long>): List<DoneWorkout>
 
