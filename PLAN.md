@@ -61,7 +61,7 @@ Takeaways for a personal app:
 - **Undo over confirm**: destructive actions show a Snackbar with Undo instead of dialogs.
 - **Haptics** on set completion and drag pickup/drop.
 - **Keep screen on** while a session runs (section 3.3).
-- **Gesture conflicts**: a horizontal swipe that starts on a weight/reps value adjusts the value; one that starts elsewhere on a set row adds or removes a set (section 3.1); anywhere else (header, exercise rows, gaps) it pages workouts. In edit mode the pager is disabled and a right-to-left swipe on an exercise row removes it (with Undo). No delete buttons.
+- **Gesture conflicts**: a horizontal swipe that starts on a weight/reps value adjusts the value; one that starts elsewhere on a set row adds or removes a set (section 3.1). Workouts page only from a swipe on the header bar, so swipes on the list never change the workout. In edit mode the pager is disabled and a right-to-left swipe on an exercise row removes it (with Undo). No delete buttons.
 - **Localization**: EN and RU string resources. Exercise names are user data, so they stay in whatever language they are written.
 - **Accessibility**: content descriptions on icon buttons, text contrast >= 4.5:1 (no grey darker than `#8e8e93` for text on the near-black background), TalkBack-friendly set rows ("Set 2, 60 kilograms, 8 reps, done") and week dots ("Workout 2 of 3 this week").
 
@@ -71,7 +71,7 @@ Takeaways for a personal app:
 
 Training is a full-body program done 3 times a week, so the home screen pages by **workout**, not by week.
 
-- `HorizontalPager` of workouts, swipe only (no arrow buttons). Opens on today's (or the next planned) workout. Long-press the header or re-tap the *Workout* tab to jump back to today.
+- `HorizontalPager` of workouts, paged by swiping the header bar (no arrow buttons). Opens on today's (or the next planned) workout. Long-press the header or re-tap the *Workout* tab to jump back to today.
 - **Header**: one small, quiet line: date, ISO week and three dots for the week's workouts (`Wed, Dec 9 · week 50 ● ● ○`), plus the overflow menu. The date is tinted when not viewing today.
 - **Exercise list** styled like the original table: one rounded surface, one row per exercise with name, muscle subtitle and `3 × 8` target (a range like `3 × 6-8` when the template has one). While in progress the target turns into `2 / 3`; when all sets are done it becomes a check mark.
 - **Log the whole exercise in one tap**: tapping the target logs all its sets with the prefilled values, with an Undo snackbar ("Bench Press logged · Undo").
@@ -336,7 +336,7 @@ One program, "Full Body", day "Workout A", 24 working sets. The values from the 
 - **Template vs history drift**: editing the program must not rewrite past workouts. Solved by copy-on-write `Workout` rows and storing logs with `exerciseId`.
 - **Wrong auto sessions**: a forgotten set logged hours later could stretch a session. Mitigated by the 45-minute inactivity split and bulk-logging detection; the button gives exact times when used.
 - **Auto-stop timing**: ending a session 45 minutes after the last set must not need a running process. Use a WorkManager job scheduled on each logged set (or compute the end lazily on next app open).
-- **Gesture conflicts** between pager, drag, set swipes and expandable rows. Solved by disabling pager swipe in edit mode, keeping drag on handles / long-press only, and paging only from areas outside set rows. Set swipes need a clear horizontal start and a distance threshold, and both directions are undoable.
+- **Gesture conflicts** between pager, drag, set swipes and expandable rows. Solved by disabling pager swipe in edit mode, keeping drag on handles / long-press only, and paging only from the header bar. Set swipes need a clear horizontal start and a distance threshold, and both directions are undoable.
 - **Accidental value changes** from swiping a chip while scrolling. Mitigated by requiring a clear horizontal start and touch slop before the chip claims the gesture, and by the fact that changing a value does not log it.
 - **Markdown ambiguity**: AI output can be sloppy. Strict structure, lenient tokens, clear line-numbered errors, diff preview before applying.
 - **Data loss** with no cloud: optional auto-export folder plus Android Auto Backup for the DB.

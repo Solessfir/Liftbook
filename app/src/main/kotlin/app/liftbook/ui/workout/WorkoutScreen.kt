@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -165,7 +168,8 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
             // page that enters mid-swipe stays an empty shell until the pager is at rest, so the
             // expensive frame never lands inside an animation.
             beyondViewportPageCount = 1,
-            userScrollEnabled = !editing,
+            // Pages change only from the header, so swipes on the list are free for values and sets.
+            userScrollEnabled = false,
             // Recorded as a whole: pages kept composed off screen would otherwise overwrite the backdrop.
             modifier = Modifier.fillMaxSize().backdropSource(LocalBackdrop.current),
         ) { index ->
@@ -186,7 +190,17 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
         GlassHeader(
             backdrop = LocalBackdrop.current,
             endPadding = Dimens.Gutter,
-            modifier = Modifier.pointerInput(pages.size) { detectTapGestures(onLongPress = { toToday() }) },
+            modifier = Modifier
+                .testTag("workout_header")
+                .pointerInput(pages.size) { detectTapGestures(onLongPress = { toToday() }) }
+                .scrollable(
+                    state = pagerState,
+                    orientation = Orientation.Horizontal,
+                    enabled = !editing,
+                    // A drag to the right goes back in time, against the pager's scroll direction.
+                    reverseDirection = true,
+                    flingBehavior = PagerDefaults.flingBehavior(pagerState),
+                ),
         ) {
             if (editing) {
                 Text(

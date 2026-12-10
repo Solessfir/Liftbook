@@ -62,7 +62,8 @@ fun MacrobenchmarkScope.swipeValues() {
 
 /** Swipes back through earlier workouts and forward to today, across the middle of the list. */
 fun MacrobenchmarkScope.swipePages() {
-    val y = device.displayHeight / 2
+    // Workouts page only from the header bar.
+    val y = device.findObject(By.res("workout_header")).visibleCenter.y
     val left = device.displayWidth / 6
     val right = device.displayWidth * 5 / 6
     repeat(3) {

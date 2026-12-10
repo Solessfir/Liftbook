@@ -18,7 +18,7 @@ layer=$($ADB shell dumpsys SurfaceFlinger --list | grep -o "VRI-$PKG/[^ ]*#[0-9]
 for i in $(seq "$N"); do
     case $MODE in
         fling) if (( i % 2 )); then $ADB shell input swipe 540 1800 540 500 120; else $ADB shell input swipe 540 500 540 1800 120; fi ;;
-        pages) if (( i <= N / 2 )); then $ADB shell input swipe 180 1200 900 1200 150; else $ADB shell input swipe 900 1200 180 1200 150; fi ;;
+        pages) if (( i <= N / 2 )); then $ADB shell input swipe 180 182 900 182 150; else $ADB shell input swipe 900 182 180 182 150; fi ;;
         values) if (( i % 2 )); then $ADB shell input swipe 248 660 600 660 600; else $ADB shell input swipe 600 660 248 660 600; fi ;;
     esac
     sleep 1.4
