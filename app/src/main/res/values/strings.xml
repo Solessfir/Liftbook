@@ -230,4 +230,13 @@
         <item quantity="other">%1$d exercises</item>
     </plurals>
     <string name="feel_prompt">How do you feel?</string>
+    <string name="focus">Focus</string>
+    <string name="focus_from_program">From your program, one round a week</string>
+    <string name="focus_last_weeks">Last 4 weeks</string>
+    <string name="focus_low">%1$s sets a week · aim for %2$d+</string>
+    <string name="focus_stalled">No new best in %1$d weeks</string>
+    <string name="focus_pulling">Pulling</string>
+    <string name="focus_pushing">Pushing</string>
+    <string name="focus_balance">%1$s vs %2$s sets a week</string>
+    <string name="focus_none">Nothing stands out: every muscle gets 10+ sets a week.</string>
 </resources>

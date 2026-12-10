@@ -62,6 +62,8 @@ data class Stats(
     val records: List<PersonalRecord>,
     val bodyWeight: List<WeightPoint>,
     val hasWorkouts: Boolean,
+    /** Always the last four weeks (or the program), whatever range is picked. */
+    val focus: Focus? = null,
 )
 
 class StatsInput(
@@ -74,6 +76,7 @@ class StatsInput(
     val exercises: Map<Long, StatExercise>,
     val programExerciseIds: List<Long>,
     val bodyWeights: List<BodyWeightEntity>,
+    val programSets: List<PlanSets> = emptyList(),
 )
 
 private const val MaxGridWeeks = 53
@@ -188,6 +191,7 @@ fun computeStats(input: StatsInput): Stats {
         records = records(input.sets, input.exercises).filter { !it.date.isBefore(first) }.take(MaxRecords),
         bodyWeight = bodyWeight,
         hasWorkouts = visits > 0,
+        focus = focus(input.today, input.sets, input.exercises, input.programSets),
     )
 }
 

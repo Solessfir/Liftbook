@@ -137,6 +137,7 @@ Only gym time is tracked; per-set and rest timing are not. A session works witho
 | Volume | Weekly sets per muscle group (stacked bar) and tonnage |
 | PRs | List of recent personal records (weight, reps at weight, e1RM) |
 | Feel | Workout feel (1-10) over time, alongside volume |
+| Focus | At the top, independent of the range: up to three things to put more work into. Muscles under 10 weekly working sets (main muscle 1, secondary 0.5; Schoenfeld's dose-response range is about 10-20), a program lift with no new best e1RM (Epley) for 4+ weeks over 2+ sessions since, and pull vs push sets more than 20% apart. Last 4 weeks of logs, or the program at one round a week before there are two weeks of history. The same lines go into the AI export. Age and height aren't asked: they don't change which muscle lags |
 | Muscle coverage | Front/back body heatmap of weekly sets (later) |
 
 Charts drawn with Compose `Canvas` (no chart library). Time range selector: 4w / 12w / 1y / all.

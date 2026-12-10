@@ -20,6 +20,8 @@ data class ReportInput(
     val liked: List<String>,
     val avoid: List<String>,
     val customTags: Map<String, List<String>>,
+    /** The app's own focus suggestions, already worded. */
+    val focus: List<String> = emptyList(),
 )
 
 const val ReportWeeks = 12L
@@ -114,6 +116,13 @@ fun aiReport(input: ReportInput): String = buildString {
             } + " (average over $weeks week${if (weeks == 1) "" else "s"} with workouts)"
         )
         appendLine()
+
+        if (input.focus.isNotEmpty()) {
+            appendLine("### Focus (the app's suggestions)")
+            appendLine()
+            for (line in input.focus) appendLine("- $line")
+            appendLine()
+        }
 
         val recent = workouts.takeLast(3)
         val skipped = programNames.filter { name ->

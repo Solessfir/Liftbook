@@ -4,13 +4,14 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import app.liftbook.data.PlanSets
 import app.liftbook.data.model.Equipment
 import app.liftbook.data.model.Muscle
 import app.liftbook.data.model.SetType
 import app.liftbook.data.model.TagKind
-import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
 
 /** One logged set with its workout, the unit every metric is computed from. */
 data class StatSet(
@@ -29,7 +30,12 @@ data class StatExercise(
     val name: String,
     val primaryMuscles: List<Muscle>,
     val equipment: Equipment,
+    val secondaryMuscles: List<Muscle> = emptyList(),
 )
+
+data class ProgramSetsRow(val exerciseId: Long, val setTypes: List<SetType>) {
+    fun working() = PlanSets(exerciseId, setTypes.count { it != SetType.WarmUp })
+}
 
 data class TagState(val id: Long, val name: String, val kind: TagKind, val active: Boolean)
 
@@ -61,7 +67,7 @@ interface StatsDao {
     @Query("SELECT * FROM session WHERE endedAt IS NOT NULL")
     fun endedSessions(): Flow<List<SessionEntity>>
 
-    @Query("SELECT id, name, primaryMuscles, equipment FROM exercise")
+    @Query("SELECT id, name, primaryMuscles, equipment, secondaryMuscles FROM exercise")
     fun exercises(): Flow<List<StatExercise>>
 
     @Query(
@@ -74,6 +80,16 @@ interface StatsDao {
         """
     )
     fun programExerciseIds(): Flow<List<Long>>
+
+    @Query(
+        """
+        SELECT pe.exerciseId, pe.setTypes FROM program_exercise pe
+        JOIN program_day d ON d.id = pe.dayId
+        JOIN program p ON p.id = d.programId
+        WHERE p.isActive
+        """
+    )
+    fun programSets(): Flow<List<ProgramSetsRow>>
 
     @Query("SELECT * FROM body_weight ORDER BY date")
     fun bodyWeights(): Flow<List<BodyWeightEntity>>

@@ -236,4 +236,13 @@
         <item quantity="other">%1$d упражнения</item>
     </plurals>
     <string name="feel_prompt">Как самочувствие?</string>
+    <string name="focus">Фокус</string>
+    <string name="focus_from_program">По программе, один цикл в неделю</string>
+    <string name="focus_last_weeks">Последние 4 недели</string>
+    <string name="focus_low">%1$s подходов в неделю · цель %2$d+</string>
+    <string name="focus_stalled">Без нового рекорда %1$d нед.</string>
+    <string name="focus_pulling">Тяги</string>
+    <string name="focus_pushing">Жимы</string>
+    <string name="focus_balance">%1$s против %2$s подходов в неделю</string>
+    <string name="focus_none">Всё ровно: каждая мышца получает 10+ подходов в неделю.</string>
 </resources>

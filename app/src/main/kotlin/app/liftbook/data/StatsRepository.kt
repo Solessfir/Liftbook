@@ -5,6 +5,7 @@ import app.liftbook.data.db.BodyWeightEntity
 import app.liftbook.data.db.ExerciseEntity
 import app.liftbook.data.db.ExerciseTagEntity
 import app.liftbook.data.db.LiftbookDatabase
+import app.liftbook.data.db.ProgramSetsRow
 import app.liftbook.data.db.SessionEntity
 import app.liftbook.data.db.StatExercise
 import app.liftbook.data.db.StatSet
@@ -13,14 +14,14 @@ import app.liftbook.data.db.TagState
 import app.liftbook.data.model.BodyWeightSource
 import app.liftbook.data.model.TagKind
 import app.liftbook.data.seed.Seeder
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import java.time.LocalDate
-import java.time.ZoneId
 
 class StatsRepository(
     private val db: LiftbookDatabase,
@@ -35,6 +36,7 @@ class StatsRepository(
         val exercises: Map<Long, StatExercise>,
         val program: List<Long>,
         val weights: List<BodyWeightEntity>,
+        val programSets: List<PlanSets>,
     )
 
     fun stats(range: Flow<StatsRange>): Flow<Stats> {
@@ -44,12 +46,21 @@ class StatsRepository(
             dao.exercises(),
             dao.programExerciseIds(),
             dao.bodyWeights(),
-        ) { sets, sessions, exercises, program, weights ->
-            Raw(sets, sessions, exercises.associateBy { it.id }, program, weights)
+            dao.programSets(),
+        ) { args ->
+            @Suppress("UNCHECKED_CAST")
+            Raw(
+                args[0] as List<StatSet>,
+                args[1] as List<SessionEntity>,
+                (args[2] as List<StatExercise>).associateBy { it.id },
+                args[3] as List<Long>,
+                args[4] as List<BodyWeightEntity>,
+                (args[5] as List<ProgramSetsRow>).map { it.working() },
+            )
         }
         return combine(raw, range) { r, selected ->
             val z = zone()
-            computeStats(StatsInput(LocalDate.now(z), selected, z, r.sets, r.sessions, r.exercises, r.program, r.weights))
+            computeStats(StatsInput(LocalDate.now(z), selected, z, r.sets, r.sessions, r.exercises, r.program, r.weights, r.programSets))
         }.flowOn(Dispatchers.Default)
     }
 

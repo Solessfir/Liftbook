@@ -25,15 +25,14 @@ import app.liftbook.data.markdown.ReportInput
 import app.liftbook.data.markdown.ReportWeeks
 import app.liftbook.data.markdown.ReportWorkout
 import app.liftbook.data.markdown.aiReport
-import app.liftbook.data.markdown.normalizeName
 import app.liftbook.data.markdown.inDay
+import app.liftbook.data.markdown.normalizeName
 import app.liftbook.data.markdown.programDiff
 import app.liftbook.data.markdown.suggestName
 import app.liftbook.data.model.Equipment
 import app.liftbook.data.model.SetType
 import app.liftbook.data.model.TagKind
 import app.liftbook.data.seed.Seeder
-import kotlinx.coroutines.flow.Flow
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
@@ -42,6 +41,8 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.IsoFields
 import java.time.temporal.TemporalAdjusters
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /** What an import would change, shown before anything is written. */
 data class ImportPreview(
@@ -167,7 +168,18 @@ class TransferRepository(
                 liked = exercises.filter { it.rating > 0 }.map { it.name }.sorted(),
                 avoid = exercises.filter { it.rating < 0 || it.id in unavailable }.map { it.name }.sorted(),
                 customTags = tags.filter { it.kind == TagKind.Custom }.groupBy({ byId.getValue(it.exerciseId).name }, { it.name }),
+                focus = focusLines(reportFocus(today)),
             )
+        )
+    }
+
+    private suspend fun reportFocus(today: LocalDate): Focus {
+        val stats = db.statsDao()
+        return focus(
+            today,
+            stats.sets().first(),
+            stats.exercises().first().associateBy { it.id },
+            stats.programSets().first().map { it.working() },
         )
     }
 

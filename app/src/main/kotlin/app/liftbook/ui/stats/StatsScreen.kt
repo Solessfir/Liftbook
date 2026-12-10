@@ -56,6 +56,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.liftbook.LiftbookApp
 import app.liftbook.R
+import app.liftbook.data.Focus
+import app.liftbook.data.FocusArea
+import app.liftbook.data.FocusItem
+import app.liftbook.data.FocusTargetSets
 import app.liftbook.data.LiftTrend
 import app.liftbook.data.PersonalRecord
 import app.liftbook.data.RecordKind
@@ -63,6 +67,7 @@ import app.liftbook.data.Stats
 import app.liftbook.data.StatsRange
 import app.liftbook.data.WeightPoint
 import app.liftbook.data.model.MuscleGroup
+import app.liftbook.ui.MuscleNames
 import app.liftbook.ui.components.GlassHeader
 import app.liftbook.ui.components.LiftbookSnackbarHost
 import app.liftbook.ui.components.LocalBackdrop
@@ -118,10 +123,12 @@ fun StatsScreen(onExercise: (Long) -> Unit, onOverlayChange: (Boolean) -> Unit) 
             contentPadding = screenContentPadding(),
             verticalArrangement = Arrangement.spacedBy(Dimens.Gutter),
         ) {
+            // Nothing until loaded: an item added above the first one later would open scrolled past it.
+            val s = stats ?: return@LazyColumn
+            s.focus?.let { focus -> item(key = "focus") { FocusCard(focus, onExercise) } }
             item(key = "range") {
                 Segmented(StatsRange.entries, range, { rangeLabel(it) }) { vm.range.value = it }
             }
-            val s = stats ?: return@LazyColumn
             if (!s.hasWorkouts) {
                 item(key = "empty") {
                     Text(
@@ -398,6 +405,66 @@ private fun FeelCard(s: Stats) {
         )
         WeekAxis(s.weekStarts)
     }
+}
+
+@Composable
+private fun FocusCard(focus: Focus, onExercise: (Long) -> Unit) {
+    StatCard(
+        stringResource(R.string.focus),
+        null,
+        stringResource(if (focus.fromProgram) R.string.focus_from_program else R.string.focus_last_weeks),
+    ) {
+        if (focus.items.isEmpty()) {
+            Text(stringResource(R.string.focus_none), style = MaterialTheme.typography.bodyLarge)
+        }
+        for (item in focus.items) {
+            val exerciseId = (item as? FocusItem.Stalled)?.exerciseId
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .then(if (exerciseId != null) Modifier.clickable(role = Role.Button) { onExercise(exerciseId) } else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val group = when (item) {
+                    is FocusItem.LowVolume -> item.area.group
+                    is FocusItem.Stalled -> null
+                    is FocusItem.Balance -> if (item.morePull) MuscleGroup.Back else MuscleGroup.Chest
+                }
+                // A lift has no single muscle color; the empty slot keeps its text in line.
+                if (group != null) MuscleDot(group, Modifier.padding(end = 10.dp)) else Spacer(Modifier.width(18.dp))
+                Column(Modifier.weight(1f)) {
+                    val (title, detail) = when (item) {
+                        is FocusItem.LowVolume -> areaName(item.area) to
+                            stringResource(R.string.focus_low, setCount(item.setsPerWeek), FocusTargetSets)
+                        is FocusItem.Stalled -> item.name to stringResource(R.string.focus_stalled, item.weeks)
+                        is FocusItem.Balance -> {
+                            val pull = stringResource(R.string.focus_pulling)
+                            val push = stringResource(R.string.focus_pushing)
+                            val (want, other) = if (item.morePull) (pull to item.pull) to (push to item.push) else (push to item.push) to (pull to item.pull)
+                            want.first to stringResource(
+                                R.string.focus_balance,
+                                "${setCount(want.second)} ${want.first.lowercase()}",
+                                "${setCount(other.second)} ${other.first.lowercase()}",
+                            )
+                        }
+                    }
+                    Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(detail, style = MaterialTheme.typography.bodyMedium, color = LiftbookColors.TextSecondary)
+                }
+            }
+        }
+    }
+}
+
+/** "4", or "4.5" when a secondary muscle adds a half. */
+private fun setCount(v: Float): String = if (v % 1f == 0f) v.toInt().toString() else oneDecimal(v)
+
+@Composable
+private fun areaName(area: FocusArea): String = when (area) {
+    FocusArea.Back -> groupName(MuscleGroup.Back)
+    else -> MuscleNames.of(area.muscles.first())
 }
 
 @Composable
