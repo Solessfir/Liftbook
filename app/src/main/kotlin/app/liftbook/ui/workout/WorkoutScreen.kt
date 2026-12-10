@@ -419,10 +419,13 @@ private fun WorkoutPageContent(
                 )
             }
         }
-        // Asked once at the start of today's workout; picking a number answers it and it goes away.
-        if (ui.feel == null && exercises.isNotEmpty() && page.date == LocalDate.now()) {
+        // Asked at the start of today's workout, and kept for a week on logged workouts that missed it.
+        // Picking a number answers it and it goes away.
+        val today = LocalDate.now()
+        val logged = exercises.any { it.doneCount > 0 }
+        if (ui.feel == null && exercises.isNotEmpty() && (page.date == today || (logged && page.date.isAfter(today.minusDays(7))))) {
             item(key = "feel", contentType = 3) {
-                FeelPrompt(Modifier.animateItem()) { vm.setFeel(page, it) }
+                FeelPrompt(page.date == today, Modifier.animateItem()) { vm.setFeel(page, it) }
             }
         }
         exercises.forEachIndexed { i, ex ->
@@ -466,10 +469,10 @@ private fun WorkoutPageContent(
 }
 
 @Composable
-private fun FeelPrompt(modifier: Modifier, onFeel: (Int) -> Unit) {
+private fun FeelPrompt(today: Boolean, modifier: Modifier, onFeel: (Int) -> Unit) {
     Column(modifier.padding(bottom = 12.dp)) {
         Text(
-            text = stringResource(R.string.feel_prompt),
+            text = stringResource(if (today) R.string.feel_prompt else R.string.feel_prompt_past),
             style = MaterialTheme.typography.labelMedium,
             color = LiftbookColors.TextSecondary,
             modifier = Modifier.padding(start = Dimens.Inset, top = 4.dp, bottom = 8.dp),

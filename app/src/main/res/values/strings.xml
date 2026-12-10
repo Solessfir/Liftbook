@@ -239,4 +239,5 @@
     <string name="focus_pushing">Pushing</string>
     <string name="focus_balance">%1$s vs %2$s sets a week</string>
     <string name="focus_none">Nothing stands out: every muscle gets 10+ sets a week.</string>
+    <string name="feel_prompt_past">How did it feel?</string>
 </resources>
