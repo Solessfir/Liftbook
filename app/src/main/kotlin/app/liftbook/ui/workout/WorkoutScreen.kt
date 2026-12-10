@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -46,6 +47,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -62,8 +64,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -83,6 +87,7 @@ import app.liftbook.ui.components.GlassHeader
 import app.liftbook.ui.components.HeaderIconButton
 import app.liftbook.ui.components.LiftbookIcons
 import app.liftbook.ui.components.LocalBackdrop
+import app.liftbook.ui.components.LocalExerciseDrag
 import app.liftbook.ui.components.MuscleDot
 import app.liftbook.ui.components.backdropSource
 import app.liftbook.ui.components.rememberPrefetchingListState
@@ -135,7 +140,16 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
     var overlay by remember { mutableStateOf<EditOverlay?>(null) }
     var infoKey by remember { mutableStateOf<String?>(null) }
     // The nav bar steps aside for edit mode and for the info sheet, which covers its spot.
-    LaunchedEffect(editing, infoKey) { onEditingChange(editing || infoKey != null) }
+    LaunchedEffect(editing, infoKey, overlay) { onEditingChange(editing || infoKey != null || overlay != null) }
+    // A carried exercise drops into the plain list.
+    val carrying = LocalExerciseDrag.current.item != null
+    LaunchedEffect(carrying) {
+        if (carrying) {
+            editing = false
+            overlay = null
+            infoKey = null
+        }
+    }
     BackHandler(enabled = editing && overlay == null) { editing = false }
 
     val snackbar = remember { SnackbarHostState() }
@@ -143,6 +157,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
     val removedText = stringResource(R.string.set_removed)
     val exerciseRemovedText = stringResource(R.string.exercise_removed)
     val swappedText = stringResource(R.string.swapped)
+    val addedText = stringResource(R.string.exercise_added)
     val focusDismissedText = stringResource(R.string.focus_dismissed)
     val undoText = stringResource(R.string.undo)
     LaunchedEffect(vm) {
@@ -154,6 +169,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                     UndoEvent.Kind.SetRemoved -> removedText
                     UndoEvent.Kind.Removed -> exerciseRemovedText
                     UndoEvent.Kind.Swapped -> swappedText
+                    UndoEvent.Kind.Added -> addedText
                     UndoEvent.Kind.FocusDismissed -> focusDismissedText
                 }.format(event.exerciseName)
                 val result = snackbar.showSnackbar(text, actionLabel = undoText, duration = SnackbarDuration.Short)
@@ -179,7 +195,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
             if (editing && index == pagerState.currentPage) {
                 EditPageContent(vm, pages[index]) { overlay = it }
             } else if (ready) {
-                WorkoutPageContent(vm, pages[index]) { infoKey = it }
+                WorkoutPageContent(vm, pages[index], current = index == pagerState.currentPage, onInfo = { infoKey = it }, onAdd = { overlay = EditOverlay.Add })
             } else {
                 LaunchedEffect(Unit) {
                     snapshotFlow { pagerState.isScrollInProgress }.first { !it }
@@ -282,7 +298,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                     val i = indexOf(o.key)
                     if (i >= 0) vm.edit(page, PlanEdit.Swap(i, id), scope, UndoEvent.Kind.Swapped, name)
                     overlay = null
-                }, onDismiss = { overlay = EditOverlay.Sheet(o.key) })
+                }, onDismiss = { overlay = if (editing) EditOverlay.Sheet(o.key) else null })
             }
             EditOverlay.Add -> ExercisePicker(vm, null, canFollowing, onPick = { id, _, scope ->
                 vm.edit(page, PlanEdit.Add(id), scope)
@@ -291,7 +307,12 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
             null -> Unit
         }
         if (!editing) infoKey?.let { key ->
-            shown.firstOrNull { it.key == key }?.let { ExerciseInfoSheet(it) { infoKey = null } }
+            shown.firstOrNull { it.key == key }?.let {
+                ExerciseInfoSheet(it, onSwap = {
+                    infoKey = null
+                    overlay = EditOverlay.Swap(key)
+                }) { infoKey = null }
+            }
         }
 
         SnackbarHost(
@@ -316,50 +337,94 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
 
 
 @Composable
-private fun WorkoutPageContent(vm: WorkoutViewModel, page: WorkoutPage, onInfo: (key: String) -> Unit) {
+private fun WorkoutPageContent(
+    vm: WorkoutViewModel,
+    page: WorkoutPage,
+    current: Boolean,
+    onInfo: (key: String) -> Unit,
+    onAdd: () -> Unit,
+) {
     val fresh by vm.page(page).collectAsStateWithLifecycle()
     // A planned page turns into a saved one on its first write; keep showing the old data until the new flow loads.
     val held = remember { arrayOfNulls<PageUi>(1) }
     val ui = fresh?.also { held[0] = it } ?: held[0]
-    val expanded = remember { mutableStateListOf<Int>() }
+    val expanded = remember { mutableStateListOf<String>() }
     var editRequest by remember { mutableStateOf<EditRequest?>(null) }
+    val listState = rememberPrefetchingListState()
+    val exercises = ui?.exercises.orEmpty()
+    val drop = rememberDropTarget(listState, active = current, keys = remember(exercises) { exercises.map { it.key } })
+    if (current) {
+        val haptics = LocalHapticFeedback.current
+        val drag = LocalExerciseDrag.current
+        LaunchedEffect(drop.index) { if (drop.index != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick) }
+        DisposableEffect(drag, page, exercises.size) {
+            drag.onDrop = { item ->
+                val at = drop.index?.takeIf { it < exercises.size }
+                vm.edit(page, PlanEdit.Add(item.exerciseId, at), vm.defaultScope(page), UndoEvent.Kind.Added, item.name)
+            }
+            onDispose { drag.onDrop = null }
+        }
+    }
 
     LazyColumn(
-        state = rememberPrefetchingListState(),
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
+            .then(drop.modifier)
             .testTag("workout_list"),
         contentPadding = screenContentPadding(),
     ) {
         if (ui == null) return@LazyColumn
-        items(ui.exercises, key = { it.position }, contentType = { 0 }) { ex ->
-            val isExpanded = ex.position in expanded
-            ExerciseItem(
-                exercise = ex,
-                expanded = isExpanded,
-                editRequest = editRequest?.takeIf { it.exercise == ex.position },
-                onEditStarted = { editRequest = null },
-                onToggle = { if (isExpanded) expanded.remove(ex.position) else expanded.add(ex.position) },
-                onInfo = { onInfo(ex.key) },
-                onLogAll = {
-                    if (ex.canLogAll) {
-                        vm.logAll(page, ex)
-                    } else if (!isExpanded) {
-                        expanded.add(ex.position)
+        exercises.forEachIndexed { i, ex ->
+            if (drop.index == i) dropGap()
+            item(key = ex.key, contentType = 0) {
+                val isExpanded = ex.key in expanded
+                Box(Modifier.animateItem()) {
+                    SwipeToRemove({ vm.edit(page, PlanEdit.Remove(i), vm.defaultScope(page), UndoEvent.Kind.Removed, ex.name) }) {
+                        ExerciseItem(
+                            exercise = ex,
+                            expanded = isExpanded,
+                            editRequest = editRequest?.takeIf { it.exercise == ex.position },
+                            onEditStarted = { editRequest = null },
+                            onToggle = { if (isExpanded) expanded.remove(ex.key) else expanded.add(ex.key) },
+                            onInfo = { onInfo(ex.key) },
+                            onLogAll = {
+                                if (ex.canLogAll) {
+                                    vm.logAll(page, ex)
+                                } else if (!isExpanded) {
+                                    expanded.add(ex.key)
+                                }
+                            },
+                            onValues = { set, w, r -> vm.setValues(page, ex.position, set, w, r) },
+                            onDismissFocus = { ex.focus?.let { vm.dismissFocus(it, ex.name) } },
+                            onCheck = { set ->
+                                when {
+                                    set.done || (set.weightGrams != null && set.reps != null) -> vm.toggleSet(page, ex.position, set)
+                                    set.weightGrams == null -> editRequest = EditRequest(ex.position, set.index, Field.Weight)
+                                    else -> editRequest = EditRequest(ex.position, set.index, Field.Reps)
+                                }
+                            },
+                            onAdd = { set -> vm.addSet(page, ex.position, set) },
+                            onRemove = { set -> vm.removeSet(page, ex.position, set, ex.name) },
+                        )
                     }
-                },
-                onValues = { set, w, r -> vm.setValues(page, ex.position, set, w, r) },
-                onDismissFocus = { ex.focus?.let { vm.dismissFocus(it, ex.name) } },
-                onCheck = { set ->
-                    when {
-                        set.done || (set.weightGrams != null && set.reps != null) -> vm.toggleSet(page, ex.position, set)
-                        set.weightGrams == null -> editRequest = EditRequest(ex.position, set.index, Field.Weight)
-                        else -> editRequest = EditRequest(ex.position, set.index, Field.Reps)
-                    }
-                },
-                onAdd = { set -> vm.addSet(page, ex.position, set) },
-                onRemove = { set -> vm.removeSet(page, ex.position, set, ex.name) },
-            )
+                }
+            }
+        }
+        if ((drop.index ?: -1) >= exercises.size) dropGap()
+        item(key = "add", contentType = 1) {
+            Row(
+                Modifier
+                    .animateItem()
+                    .fillMaxWidth()
+                    .clip(ExpandedCardShape)
+                    .clickable(onClick = onAdd)
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = Dimens.Inset),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.add_exercise), style = MaterialTheme.typography.titleMedium, color = LiftbookColors.TextTertiary)
+            }
         }
     }
 }

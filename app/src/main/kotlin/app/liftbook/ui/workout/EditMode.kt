@@ -190,39 +190,7 @@ private fun EditRow(
     onClick: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val dismiss = rememberSwipeToDismissBoxState()
-    // The box calls onDismiss again whenever it recomposes while still dismissed, which happens
-    // before the removal reaches the list; a second call would remove the next row. Its state is
-    // also saved per key, so a row brought back by undo returns dismissed and must be reset.
-    var removed by remember { mutableStateOf(dismiss.currentValue != SwipeToDismissBoxValue.Settled) }
-    LaunchedEffect(Unit) {
-        if (removed) {
-            dismiss.snapTo(SwipeToDismissBoxValue.Settled)
-            removed = false
-        }
-    }
-    SwipeToDismissBox(
-        state = dismiss,
-        enableDismissFromStartToEnd = false,
-        onDismiss = {
-            if (it == SwipeToDismissBoxValue.EndToStart && !removed) {
-                removed = true
-                onRemove()
-            }
-        },
-        backgroundContent = {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .clip(ExpandedCardShape)
-                    .background(RemoveWash)
-                    .padding(end = Dimens.Inset),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Text(stringResource(R.string.remove_set), style = MaterialTheme.typography.labelLarge, color = LiftbookColors.Text)
-            }
-        },
-    ) {
+    SwipeToRemove(onRemove) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -253,6 +221,47 @@ private fun EditRow(
                 DragGrip()
             }
         }
+    }
+}
+
+/** Swipe right to left past the threshold to remove; the red wash says what will happen. */
+@Composable
+internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {
+    val dismiss = rememberSwipeToDismissBoxState()
+    // The box calls onDismiss again whenever it recomposes while still dismissed, which happens
+    // before the removal reaches the list; a second call would remove the next row. Its state is
+    // also saved per key, so a row brought back by undo returns dismissed and must be reset.
+    var removed by remember { mutableStateOf(dismiss.currentValue != SwipeToDismissBoxValue.Settled) }
+    LaunchedEffect(Unit) {
+        if (removed) {
+            dismiss.snapTo(SwipeToDismissBoxValue.Settled)
+            removed = false
+        }
+    }
+    SwipeToDismissBox(
+        state = dismiss,
+        enableDismissFromStartToEnd = false,
+        onDismiss = {
+            if (it == SwipeToDismissBoxValue.EndToStart && !removed) {
+                removed = true
+                onRemove()
+            }
+        },
+        backgroundContent = {
+            // Only while swiping: rounded rows would show it at their corners.
+            if (dismiss.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(ExpandedCardShape)
+                    .background(RemoveWash)
+                    .padding(end = Dimens.Inset),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text(stringResource(R.string.remove_set), style = MaterialTheme.typography.labelLarge, color = LiftbookColors.Text)
+            }
+        },
+    ) {
+        content()
     }
 }
 

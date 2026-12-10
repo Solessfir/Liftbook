@@ -323,7 +323,8 @@ enum class EditScope { ThisWorkout, Following }
 sealed interface PlanEdit {
     data class Update(val index: Int, val repMin: Int, val repMax: Int, val setTypes: List<SetType>, val note: String?) : PlanEdit
     data class Swap(val index: Int, val exerciseId: Long) : PlanEdit
-    data class Add(val exerciseId: Long) : PlanEdit
+    /** Inserts before index [at], or appends when null. */
+    data class Add(val exerciseId: Long, val at: Int? = null) : PlanEdit
     data class Remove(val index: Int) : PlanEdit
     data class Move(val from: Int, val to: Int) : PlanEdit
 }
@@ -353,7 +354,7 @@ internal fun MutableList<PlanRow>.apply(edit: PlanEdit) {
             repMin = edit.repMin, repMax = edit.repMax, setTypes = edit.setTypes, note = edit.note,
         )
         is PlanEdit.Swap -> this[edit.index] = this[edit.index].copy(id = 0, exerciseId = edit.exerciseId)
-        is PlanEdit.Add -> add(PlanRow(0, edit.exerciseId, DefaultRepMin, DefaultRepMax, List(DefaultSets) { SetType.Working }, null))
+        is PlanEdit.Add -> add((edit.at ?: size).coerceIn(0, size), PlanRow(0, edit.exerciseId, DefaultRepMin, DefaultRepMax, List(DefaultSets) { SetType.Working }, null))
         is PlanEdit.Remove -> removeAt(edit.index)
         is PlanEdit.Move -> add(edit.to, removeAt(edit.from))
     }
@@ -372,7 +373,7 @@ internal fun PlanEdit.mappedTo(shown: List<Long>, other: List<Long>): PlanEdit? 
     return when (this) {
         is PlanEdit.Update -> map(index)?.let { copy(index = it) }
         is PlanEdit.Swap -> map(index)?.let { copy(index = it) }
-        is PlanEdit.Add -> this
+        is PlanEdit.Add -> if (at == null || at >= shown.size) copy(at = null) else copy(at = map(at))
         is PlanEdit.Remove -> map(index)?.let { copy(index = it) }
         is PlanEdit.Move -> {
             val f = map(from) ?: return null

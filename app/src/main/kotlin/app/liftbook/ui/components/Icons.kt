@@ -18,6 +18,7 @@ object LiftbookIcons {
     val Thumb = stroke("Thumb", "M7 11v9H4v-9zM7 11l4-7c1.2 0 2.2 1 2 2.2L12.5 10H18a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7", width = 1.8f)
     val Search = stroke("Search", "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20", width = 1.8f)
     val Check = stroke("Check", "M5 12.5l4.5 4.5L19 7.5")
+    val Swap = stroke("Swap", "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4", width = 1.8f)
     val Video = stroke("Video", "M9 7.5v9l7.5-4.5zM7 4.5h10a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4z", width = 1.8f)
     val External = stroke("External", "M8 6h10v10M18 6L6 18", width = 1.8f)
     val Start = fill("Start", "M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.6A1 1 0 0 0 8 5.5z")

@@ -1,5 +1,6 @@
 package app.liftbook.data
 
+import app.liftbook.data.db.ExerciseDay
 import app.liftbook.data.db.LibraryRow
 import app.liftbook.data.db.LiftbookDatabase
 import app.liftbook.data.seed.Seeder
@@ -12,4 +13,6 @@ class ProgramRepository(
 ) {
     fun library(): Flow<List<LibraryRow>> =
         db.exerciseDao().library().onStart { seeder.ensureSeeded() }
+
+    fun exerciseDays(): Flow<List<ExerciseDay>> = db.exerciseDao().exerciseDays()
 }

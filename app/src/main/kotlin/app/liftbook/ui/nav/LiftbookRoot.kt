@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,9 +45,13 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import app.liftbook.LiftbookApp
+import app.liftbook.ui.components.CarriedExercise
+import app.liftbook.ui.components.ExerciseDrag
 import app.liftbook.ui.components.LocalBackdrop
+import app.liftbook.ui.components.LocalExerciseDrag
 import app.liftbook.ui.components.LocalTypingField
 import app.liftbook.ui.components.TypingField
+import app.liftbook.ui.components.carryExercises
 import app.liftbook.ui.components.endTypingOnTouchOutside
 import app.liftbook.ui.components.rememberBackdrop
 import app.liftbook.ui.exercises.ExerciseDetailScreen
@@ -98,11 +103,13 @@ fun LiftbookRoot() {
     }
 
     val typing = remember { TypingField() }
-    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalTypingField provides typing) {
+    val drag = remember { ExerciseDrag() }
+    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalTypingField provides typing, LocalExerciseDrag provides drag) {
     Box(
         Modifier
             .fillMaxSize()
             .endTypingOnTouchOutside(typing)
+            .carryExercises(drag)
             .semantics { testTagsAsResourceId = true },
     ) {
         NavDisplay(
@@ -132,18 +139,24 @@ fun LiftbookRoot() {
         // A detail screen keeps its tab selected.
         val top = backStack.lastOrNull { it is WorkoutKey || it is StatsKey || it is ExercisesKey } ?: WorkoutKey
         val last = backStack.lastOrNull() ?: WorkoutKey
+        fun open(key: NavKey) {
+            navOffset.floatValue = 0f
+            if (key != last) {
+                // Workout is the root; other tabs sit one level above it so back returns there.
+                while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                if (key != WorkoutKey) backStack.add(key)
+            }
+        }
+        // An exercise picked up in the library goes to the workout last looked at.
+        val carrying = drag.item != null
+        LaunchedEffect(carrying) { if (carrying) open(WorkoutKey) }
         FloatingNavBar(
             selected = top,
             sessionRunning = sessionRunning,
             onSession = session::toggle,
             onSelect = { key ->
-                navOffset.floatValue = 0f
                 if (key == top && key == WorkoutKey) todayRequests.intValue++
-                if (key != last) {
-                    // Workout is the root; other tabs sit one level above it so back returns there.
-                    while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-                    if (key != WorkoutKey) backStack.add(key as NavKey)
-                }
+                open(key as NavKey)
             },
             backdrop = backdrop,
             modifier = Modifier
@@ -153,6 +166,7 @@ fun LiftbookRoot() {
                 .fillMaxWidth()
                 .graphicsLayer { translationY = if (navHidden.value) hideRange * 2 else navOffset.floatValue },
         )
+        CarriedExercise(drag)
         transferHost()
     }
     }

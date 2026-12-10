@@ -39,6 +39,8 @@
     <string name="done">Готово</string>
     <string name="exercise_removed">%1$s удалено</string>
     <string name="swapped">Заменено на %1$s</string>
+    <string name="carry_to_workout">Перетащить в тренировку</string>
+    <string name="exercise_added">%1$s добавлено</string>
     <string name="add_exercise">Добавить упражнение</string>
     <string name="reorder">Переместить %1$s</string>
     <string name="sets">Подходы</string>

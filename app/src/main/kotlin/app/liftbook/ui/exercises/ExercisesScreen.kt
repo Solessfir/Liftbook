@@ -2,6 +2,7 @@ package app.liftbook.ui.exercises
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,7 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -48,10 +51,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.liftbook.LiftbookApp
 import app.liftbook.R
 import app.liftbook.data.model.MuscleGroup
+import app.liftbook.ui.components.DragItem
 import app.liftbook.ui.components.EquipmentIcon
+import app.liftbook.ui.components.ExerciseDrag
 import app.liftbook.ui.components.GlassHeader
 import app.liftbook.ui.components.LiftbookIcons
 import app.liftbook.ui.components.LocalBackdrop
+import app.liftbook.ui.components.LocalExerciseDrag
 import app.liftbook.ui.components.MuscleDot
 import app.liftbook.ui.components.backdropSource
 import app.liftbook.ui.components.rememberPrefetchingListState
@@ -67,6 +73,7 @@ fun ExercisesScreen(onExercise: (Long) -> Unit) {
     val vm = viewModel { ExercisesViewModel(app.container.programRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
     val backdrop = LocalBackdrop.current
+    val drag = LocalExerciseDrag.current
     val query = rememberTextFieldState()
     var group by rememberSaveable { mutableStateOf<MuscleGroup?>(null) }
     val q = query.text.toString().trim()
@@ -83,8 +90,8 @@ fun ExercisesScreen(onExercise: (Long) -> Unit) {
         ) {
             item(key = "search", contentType = 2) { SearchField(query) }
             item(key = "groups", contentType = 3) { GroupChips(group) { group = if (group == it) null else it } }
-            section(R.string.exercises_in_program, state.inProgram.visible(), onExercise)
-            section(R.string.exercises_library, state.library.visible(), onExercise)
+            section(R.string.exercises_in_program, state.inProgram.visible(), onExercise, drag)
+            section(R.string.exercises_library, state.library.visible(), onExercise, drag)
         }
         GlassHeader(backdrop) {
             Text(
@@ -96,7 +103,7 @@ fun ExercisesScreen(onExercise: (Long) -> Unit) {
     }
 }
 
-private fun LazyListScope.section(title: Int, items: List<LibraryItem>, onExercise: (Long) -> Unit) {
+private fun LazyListScope.section(title: Int, items: List<LibraryItem>, onExercise: (Long) -> Unit, drag: ExerciseDrag) {
     if (items.isEmpty()) return
     item(key = "h$title", contentType = 1) {
         Text(
@@ -106,17 +113,32 @@ private fun LazyListScope.section(title: Int, items: List<LibraryItem>, onExerci
             modifier = Modifier.padding(start = Dimens.Inset, end = Dimens.Inset, top = 12.dp, bottom = 4.dp),
         )
     }
-    items(items, key = { it.id }, contentType = { 0 }) { LibraryRowItem(it) { onExercise(it.id) } }
+    items(items, key = { it.id }, contentType = { 0 }) { item ->
+        LibraryRowItem(
+            item = item,
+            onClick = { onExercise(item.id) },
+            onCarry = { drag.start(DragItem(item.id, item.name, item.muscles, item.group, item.equipment)) },
+        )
+    }
 }
 
 @Composable
-private fun LibraryRowItem(item: LibraryItem, onClick: () -> Unit) {
+private fun LibraryRowItem(item: LibraryItem, onClick: () -> Unit, onCarry: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .combinedClickable(
+                role = Role.Button,
+                onLongClickLabel = stringResource(R.string.carry_to_workout),
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onCarry()
+                },
+                onClick = onClick,
+            )
             .then(if (item.rating < 0) Modifier.alpha(0.5f) else Modifier)
             .padding(horizontal = Dimens.Inset, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -129,6 +151,9 @@ private fun LibraryRowItem(item: LibraryItem, onClick: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 Text(item.muscles, style = MaterialTheme.typography.bodyMedium, color = LiftbookColors.TextSecondary, maxLines = 1)
             }
+        }
+        item.days?.let {
+            Text(it, style = MaterialTheme.typography.labelLarge, color = LiftbookColors.TextSecondary, maxLines = 1)
         }
     }
 }

@@ -95,7 +95,8 @@ internal fun ExerciseItem(
         Modifier
             .fillMaxWidth()
             .clip(ExpandedCardShape)
-            .then(if (expanded) Modifier.background(LiftbookColors.Surface1) else Modifier)
+            // Opaque either way, so a swipe to remove slides it over the wash behind.
+            .background(if (expanded) LiftbookColors.Surface1 else LiftbookColors.Background)
             .testTag("exercise_row"),
     ) {
         // The start inset puts the name on the keyline; the end inset plus the target's own 10 dp
@@ -158,7 +159,7 @@ internal fun ExerciseItem(
                         SetRow(
                             set = set,
                             incrementGrams = exercise.incrementGrams,
-                            canRemove = exercise.setCount > 1,
+                            setCount = exercise.setCount,
                             editRequest = editRequest?.takeIf { it.set == set.index }?.field,
                             onEditStarted = onEditStarted,
                             onValues = { w, r -> onValues(set, w, r) },
@@ -242,7 +243,7 @@ private fun TargetText(text: String) {
 private fun SetRow(
     set: SetUi,
     incrementGrams: Int,
-    canRemove: Boolean,
+    setCount: Int,
     editRequest: Field?,
     onEditStarted: () -> Unit,
     onValues: (Int?, Int?) -> Unit,
@@ -254,8 +255,10 @@ private fun SetRow(
     val add by rememberUpdatedState(onAdd)
     val remove by rememberUpdatedState(onRemove)
     val offset = remember { Animatable(0f) }
+    val canRemove = setCount > 1
     // After a removal this slot shows the next set; bring it back only once that data has arrived.
-    LaunchedEffect(set) { if (offset.value != 0f) offset.snapTo(0f) }
+    // The count is a key too: a duplicated set moving up has the same values as the one removed.
+    LaunchedEffect(set, setCount) { if (offset.value != 0f) offset.snapTo(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val threshold = with(LocalDensity.current) { SwipeThreshold.toPx() }

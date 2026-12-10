@@ -109,7 +109,21 @@ interface ExerciseDao {
         """
     )
     fun library(): Flow<List<LibraryRow>>
+
+    /** Which days of the active program use each exercise, in day order. */
+    @Query(
+        """
+        SELECT DISTINCT pe.exerciseId, d.name AS day, d.position FROM program_exercise pe
+        JOIN program_day d ON d.id = pe.dayId
+        JOIN program p ON p.id = d.programId
+        WHERE p.isActive
+        ORDER BY d.position
+        """
+    )
+    fun exerciseDays(): Flow<List<ExerciseDay>>
 }
+
+data class ExerciseDay(val exerciseId: Long, val day: String, val position: Int)
 
 @Dao
 interface TagDao {

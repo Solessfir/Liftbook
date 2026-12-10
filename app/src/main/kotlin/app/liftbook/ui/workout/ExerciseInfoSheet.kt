@@ -80,7 +80,7 @@ private fun openHowTo(context: Context, url: String) {
 
 /** Long-press on an exercise: which muscles it works, its note, and the how-to video on request. */
 @Composable
-internal fun ExerciseInfoSheet(exercise: ExerciseUi, onDismiss: () -> Unit) {
+internal fun ExerciseInfoSheet(exercise: ExerciseUi, onSwap: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val primary = exercise.primaryMuscles
     val secondary = exercise.secondaryMuscles
@@ -136,6 +136,19 @@ internal fun ExerciseInfoSheet(exercise: ExerciseUi, onDismiss: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             Icon(LiftbookIcons.External, contentDescription = null, tint = LiftbookColors.TextSecondary, modifier = Modifier.size(16.dp))
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClick = onSwap)
+                .padding(horizontal = Dimens.Inset),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(LiftbookIcons.Swap, contentDescription = null, tint = LiftbookColors.TextSecondary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.swap_title), style = MaterialTheme.typography.bodyLarge, color = LiftbookColors.TextSecondary)
         }
     }
 }
