@@ -1,5 +1,6 @@
 package app.liftbook.ui.theme
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -12,6 +13,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.liftbook.ui.components.InstantIndication
 
 /** Layout constants shared by every screen (see the visual rules in AGENTS.md). */
 object Dimens {
@@ -52,6 +54,10 @@ fun LiftbookTheme(content: @Composable () -> Unit) {
         shapes = LiftbookShapes,
     ) {
         // No Surface at the root (the window already paints the background), so set the text color here.
-        CompositionLocalProvider(LocalContentColor provides LiftbookColors.Text, content = content)
+        CompositionLocalProvider(
+            LocalContentColor provides LiftbookColors.Text,
+            LocalIndication provides InstantIndication,
+            content = content,
+        )
     }
 }
