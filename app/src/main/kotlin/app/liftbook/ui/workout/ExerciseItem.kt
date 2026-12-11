@@ -422,7 +422,8 @@ private fun ValueChip(
     }
 
     val base = pending ?: value
-    val shown = base?.let { (it + steps * step).coerceAtLeast(0) }
+    // An empty chip counts up from zero once a swipe starts moving it.
+    val shown = if (base == null && steps == 0) null else ((base ?: 0) + steps * step).coerceAtLeast(0)
 
     Box(
         modifier
