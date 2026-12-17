@@ -1,9 +1,5 @@
 package app.liftbook.ui.nav
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,23 +19,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -80,10 +65,8 @@ fun FloatingNavBar(
     backdrop: Backdrop,
     modifier: Modifier = Modifier,
 ) {
-    val anchor = remember { RippleAnchor() }
-    Box(modifier.onPlaced { anchor.bar = it }.sessionRipples(sessionRunning, anchor)) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .height(NavBarHeight)
             .glass(backdrop, BarShape, LiftbookColors.Glass, blur = 24.dp)
             .padding(4.dp)
@@ -111,7 +94,6 @@ fun FloatingNavBar(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .onPlaced { anchor.button = it }
                 .clip(ItemShape)
                 .clickable(role = Role.Button, onClick = onSession)
                 .testTag("session_button"),
@@ -130,7 +112,6 @@ fun FloatingNavBar(
             }
         }
     }
-    }
 }
 
 /** Session time, ticking once a second: only this text recomposes. */
@@ -146,54 +127,6 @@ private fun Elapsed(start: Instant) {
     val text = if (s < 3600) "%d:%02d".format(s / 60, s % 60) else "%d:%02d".format(s / 3600, s / 60 % 60)
     Text(text, style = MaterialTheme.typography.labelMedium, color = LiftbookColors.TextSecondary, maxLines = 1)
 }
-
-/**
- * While a session runs, white rounded outlines grow out of the session button and fade, one pair
- * every few seconds. Between pulses nothing animates, so an idle screen draws no frames.
- */
-private class RippleAnchor {
-    var bar: LayoutCoordinates? = null
-    var button: LayoutCoordinates? = null
-}
-
-private fun Modifier.sessionRipples(running: Boolean, anchor: RippleAnchor): Modifier = composed {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(running) {
-        progress.snapTo(0f)
-        while (running) {
-            progress.animateTo(1f, tween(RipplePulseMs, easing = LinearEasing))
-            progress.snapTo(0f)
-            delay(RipplePauseMs)
-        }
-    }
-    drawWithContent {
-        drawContent()
-        val p = progress.value
-        if (p == 0f) return@drawWithContent
-        val bar = anchor.bar ?: return@drawWithContent
-        val button = anchor.button?.takeIf { it.isAttached } ?: return@drawWithContent
-        val rect = bar.localBoundingBoxOf(button, clipBounds = false)
-        val grow = RippleGrow.toPx()
-        val radius = 24.dp.toPx()
-        val stroke = Stroke(1.5.dp.toPx())
-        for (k in 0 until 2) {
-            val t = p * 1.4f - k * 0.4f
-            if (t !in 0f..1f) continue
-            val d = grow * FastOutSlowInEasing.transform(t)
-            drawRoundRect(
-                Color.White.copy(alpha = 0.45f * (1f - t)),
-                topLeft = Offset(rect.left - d, rect.top - d),
-                size = Size(rect.width + 2 * d, rect.height + 2 * d),
-                cornerRadius = CornerRadius(radius + d),
-                style = stroke,
-            )
-        }
-    }
-}
-
-private const val RipplePulseMs = 1_400
-private const val RipplePauseMs = 1_600L
-private val RippleGrow = 14.dp
 
 @Composable
 private fun NavItem(

@@ -104,7 +104,7 @@ Entered from the overflow menu (*Edit program*); a check icon button in the head
 
 Only gym time is tracked; per-set and rest timing are not. A session works without any input, and one button allows corrections.
 
-- **Session button**: a fourth, neutral item inside the floating navigation bar, after a thin divider. A muted green play icon when idle; while a session runs, a muted red stop icon with the elapsed time (`m:ss`, `h:mm` past an hour), and white rounded outlines pulse out of the button and fade every few seconds (nothing animates between pulses). Start is meant for the first working set and Stop for the last; warm-ups, sauna and the walk in stay out.
+- **Session button**: a fourth, neutral item inside the floating navigation bar, after a thin divider. A muted green play icon when idle; while a session runs, a muted red stop icon with the elapsed time (`m:ss`, `h:mm` past an hour). Start is meant for the first working set and Stop for the last; warm-ups, sauna and the walk in stay out.
 - **Auto-start**: the first logged set starts a session if none is running. Its start time is the first set's time. Pressing the button earlier sets an exact start.
 - **Auto-stop**: 45 minutes without a new set, or a date change, ends the session with end time = last set + a typical rest. Pressing the button sets an exact end.
 - **Bulk logging**: if all sets were logged within a few minutes and the button was not used, the duration is recorded as unknown rather than guessed.
