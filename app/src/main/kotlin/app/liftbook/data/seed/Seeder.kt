@@ -64,7 +64,8 @@ class Seeder(
      * has only its first day; version 3 moves day B's crunch from the cable to the machine; version 4
      * makes every swipe step a whole kilo; version 5 applies the first week's review (more delt and
      * ab work, the disliked overhead extension and standing calf raise swapped out); version 6 fixes
-     * the 2026-12-17 log and stops counting the EZ bar, whose plates are logged on their own.
+     * the 2026-12-17 log and stops counting the EZ bar, whose plates are logged on their own; version 7
+     * keeps that day's skipped lifts, greyed out, instead of dropping them.
      */
     private suspend fun topUp(from: Int) {
         val existing = db.exerciseDao().names().associateBy { it.name.lowercase() }
@@ -80,10 +81,8 @@ class Seeder(
             db.programDao().swapInDay(program, "Workout B", idByName.getValue("Cable Crunch"), idByName.getValue("Machine Crunch"))
         }
         if (from < 5) firstWeekReview(program, idByName)
-        if (from < 6) {
-            db.exerciseDao().setBar(idByName.getValue("EZ-Bar Curl"), 0)
-            fixDec17(idByName)
-        }
+        if (from < 6) db.exerciseDao().setBar(idByName.getValue("EZ-Bar Curl"), 0)
+        if (from < 7) fixDec17(idByName)
     }
 
     private suspend fun firstWeekReview(program: Long, idByName: Map<String, Long>) {
@@ -99,19 +98,37 @@ class Seeder(
         db.exerciseDao().setRating(id("Standing Calf Raise"), -1)
     }
 
-    /** That day's machines differed from the plan, and two lifts were skipped; logged values stay. */
+    /**
+     * That day's machines differed from the plan, and two lifts were skipped; logged values stay.
+     * Version 6 dropped the skipped lifts, so version 7 puts them back, marked skipped.
+     */
     private suspend fun fixDec17(idByName: Map<String, Long>) {
         val id = { name: String -> idByName.getValue(name) }
         val workouts = db.workoutDao()
         val workoutId = workouts.workoutAt(LocalDate.of(2026, 12, 17), 0) ?: return
         val swaps = mapOf(id("Hack Squat") to id("Seated Leg Press"), id("Barbell Shrug") to id("Machine Front Pulldown"))
-        val skipped = setOf(id("Machine Leg Curl"), id("Dumbbell Lateral Raise"))
+        val skipped = listOf(id("Machine Leg Curl"), id("Dumbbell Lateral Raise"))
         val rows = workouts.workoutRows(workoutId)
         val logs = workouts.workoutLogs(workoutId)
         val logged = logs.mapTo(HashSet()) { it.workoutExerciseId }
-        val kept = rows.filter { it.exerciseId !in skipped || it.id in logged }
+        val list = rows.map { r ->
+            r.copy(exerciseId = swaps[r.exerciseId] ?: r.exerciseId, skipped = r.skipped || (r.exerciseId in skipped && r.id !in logged))
+        }.toMutableList()
+        val plan = workouts.workout(workoutId)?.dayId?.let { db.programDao().dayRows(it) }.orEmpty()
+        var at = list.indexOfFirst { it.exerciseId == id("Machine Front Pulldown") }.let { if (it < 0) list.size else it + 1 }
+        for (missing in skipped.filter { s -> list.none { it.exerciseId == s } }) {
+            val template = plan.firstOrNull { it.exerciseId == missing }
+            list.add(
+                at++,
+                WorkoutExerciseEntity(
+                    workoutId = workoutId, exerciseId = missing, position = 0,
+                    repMin = template?.repMin ?: 12, repMax = template?.repMax ?: 12,
+                    setTypes = template?.setTypes ?: List(3) { SetType.Working }, skipped = true,
+                )
+            )
+        }
         workouts.clearWorkout(workoutId)
-        workouts.insertExercises(kept.mapIndexed { i, r -> r.copy(position = i, exerciseId = swaps[r.exerciseId] ?: r.exerciseId) })
+        workouts.insertExercises(list.mapIndexed { i, r -> r.copy(position = i) })
         workouts.insertSets(logs.map { it.copy(id = 0, exerciseId = swaps[it.exerciseId] ?: it.exerciseId) })
     }
 
@@ -191,7 +208,7 @@ class Seeder(
 }
 
 /** Bumped when [Seeder.topUp] has something new for existing installs. */
-private const val SeedVersion = 6
+private const val SeedVersion = 7
 
 /** Mon/Wed/Fri-like spacing over four weeks before the first logged session. */
 private val BenchHistoryDays = listOf(30L, 28L, 26L, 23L, 21L, 19L, 16L, 14L, 12L, 9L, 7L, 5L, 2L)

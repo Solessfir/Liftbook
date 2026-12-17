@@ -237,7 +237,16 @@ internal fun SwipeToRemove(
     content: @Composable () -> Unit,
 ) {
     val skip by rememberUpdatedState(onSkip)
-    val dismiss = rememberSwipeToDismissBoxState()
+    // A skip never settles at the end: refusing the change springs the row back.
+    @Suppress("DEPRECATION")
+    val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = {
+        if (it == SwipeToDismissBoxValue.StartToEnd) {
+            skip?.invoke()
+            false
+        } else {
+            true
+        }
+    })
     // The box calls onDismiss again whenever it recomposes while still dismissed, which happens
     // before the removal reaches the list; a second call would remove the next row. Its state is
     // also saved per key, so a row brought back by undo returns dismissed and must be reset.
@@ -246,13 +255,6 @@ internal fun SwipeToRemove(
         if (removed) {
             dismiss.snapTo(SwipeToDismissBoxValue.Settled)
             removed = false
-        }
-    }
-    // A skip settles at the end anchor first, then springs back once it's handled.
-    LaunchedEffect(dismiss.currentValue) {
-        if (dismiss.currentValue == SwipeToDismissBoxValue.StartToEnd) {
-            skip?.invoke()
-            dismiss.reset()
         }
     }
     SwipeToDismissBox(
