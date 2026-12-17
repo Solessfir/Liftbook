@@ -1,11 +1,15 @@
 package app.liftbook.ui.workout
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +46,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -51,6 +56,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -264,6 +270,10 @@ private fun SetRow(
     val haptics = LocalHapticFeedback.current
     val threshold = with(LocalDensity.current) { SwipeThreshold.toPx() }
     val weightText = set.weightGrams?.let { formatKg(it) } ?: "–"
+    val doneNow by rememberUpdatedState(set.done)
+    val check by rememberUpdatedState(onCheck)
+    var repsNext by remember { mutableStateOf(false) }
+    val toggleLabel = stringResource(if (set.done) R.string.set_undo else R.string.set_log)
     val description = if (set.done) {
         stringResource(R.string.set_done, set.index + 1, weightText, set.reps ?: 0)
     } else {
@@ -315,15 +325,22 @@ private fun SetRow(
                         }
                         scope.launch { offset.snapTo(next) }
                     }
-                },
+                }
+                // Chips take their own taps, so a double tap anywhere else on the row toggles the set.
+                .pointerInput(Unit) {
+                    detectTapGestures(onDoubleTap = {
+                        if (!doneNow) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        check()
+                    })
+                }
+                .semantics(mergeDescendants = false) {
+                    contentDescription = description
+                    onClick(label = toggleLabel) { check(); true }
+                }
+                .testTag("set_row"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "${set.index + 1}",
-                style = MaterialTheme.typography.labelMedium,
-                color = LiftbookColors.TextTertiary,
-                modifier = Modifier.width(20.dp),
-            )
+            SetMark(set.index, set.done, Modifier.width(20.dp))
             ValueChip(
                 value = set.weightGrams,
                 step = incrementGrams,
@@ -335,6 +352,8 @@ private fun SetRow(
                 editRequested = editRequest == Field.Weight,
                 onEditStarted = onEditStarted,
                 onValue = { onValues(it, set.reps) },
+                onImeDone = { if (set.reps == null) repsNext = true },
+                dim = !set.done,
                 label = stringResource(R.string.weight),
                 modifier = Modifier.widthIn(min = 96.dp).testTag("weight_chip"),
             )
@@ -352,29 +371,17 @@ private fun SetRow(
                 parse = { it.trim().toIntOrNull()?.takeIf { r -> r >= 0 } },
                 keyboardType = KeyboardType.Number,
                 reset = set.prefillReps,
-                editRequested = editRequest == Field.Reps,
-                onEditStarted = onEditStarted,
+                editRequested = editRequest == Field.Reps || repsNext,
+                onEditStarted = {
+                    repsNext = false
+                    onEditStarted()
+                },
+                dim = !set.done,
                 onValue = { onValues(set.weightGrams, it) },
                 label = stringResource(R.string.reps),
                 modifier = Modifier.widthIn(min = 56.dp).testTag("reps_chip"),
             )
             Spacer(Modifier.weight(1f))
-            // Shifted by its own inset so the mark's edge sits on the keyline, like the exercise check above.
-            Box(
-                Modifier
-                    .offset(x = 10.dp)
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Checkbox) {
-                        if (!set.done) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onCheck()
-                    }
-                    .semantics { contentDescription = description }
-                    .testTag("set_check"),
-                contentAlignment = Alignment.Center,
-            ) {
-                CheckMark(set.done)
-            }
         }
     }
 }
@@ -405,6 +412,8 @@ private fun ValueChip(
     onValue: (Int) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
+    onImeDone: () -> Unit = {},
+    dim: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     val stepPx = with(LocalDensity.current) { StepDistance.toPx() }
@@ -472,6 +481,7 @@ private fun ValueChip(
             ValueField(
                 initial = base?.let(editText).orEmpty(),
                 keyboardType = keyboardType,
+                onImeDone = onImeDone,
                 onDone = { text ->
                     editing = false
                     parse(text)?.let {
@@ -486,15 +496,50 @@ private fun ValueChip(
             Text(
                 text = shown?.let { format(it) } ?: "–",
                 style = MaterialTheme.typography.labelLarge,
-                color = LiftbookColors.Text,
+                // Logged values are bright; prefilled ones that aren't done yet stay quiet.
+                color = if (dim && steps == 0) LiftbookColors.TextSecondary else LiftbookColors.Text,
                 maxLines = 1,
             )
         }
     }
 }
 
+/** The set number, or a check once the set is done; the check draws itself in when it happens. */
 @Composable
-private fun ValueField(initial: String, keyboardType: KeyboardType, onDone: (String) -> Unit) {
+private fun SetMark(index: Int, done: Boolean, modifier: Modifier = Modifier) {
+    // Starts full when the row first shows a done set, so only a fresh check animates.
+    val progress = remember { Animatable(if (done) 1f else 0f) }
+    LaunchedEffect(done) {
+        if (done) progress.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
+        else progress.snapTo(0f)
+    }
+    Box(modifier.height(20.dp), contentAlignment = Alignment.CenterStart) {
+        if (!done) {
+            Text("${index + 1}", style = MaterialTheme.typography.labelMedium, color = LiftbookColors.TextTertiary)
+        } else {
+            val tick = LiftbookColors.OnPrimary
+            val fill = LiftbookColors.Mark
+            Canvas(Modifier.size(18.dp)) {
+                val p = progress.value
+                val r = size.minDimension / 2 * p.coerceAtMost(1.15f)
+                drawCircle(fill, r)
+                val w = size.width
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * 0.28f, w * 0.52f)
+                    lineTo(w * 0.44f, w * 0.67f)
+                    lineTo(w * 0.73f, w * 0.36f)
+                }
+                val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+                val drawn = androidx.compose.ui.graphics.Path()
+                measure.getSegment(0f, measure.length * ((p - 0.3f) / 0.7f).coerceIn(0f, 1f), drawn, true)
+                drawPath(drawn, tick, style = Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ValueField(initial: String, keyboardType: KeyboardType, onImeDone: () -> Unit, onDone: (String) -> Unit) {
     val state = remember { TextFieldState().apply { setTextAndSelectAll(initial) } }
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
@@ -504,7 +549,10 @@ private fun ValueField(initial: String, keyboardType: KeyboardType, onDone: (Str
         textStyle = MaterialTheme.typography.labelLarge.copy(color = LiftbookColors.Text),
         cursorBrush = SolidColor(LiftbookColors.Text),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
-        onKeyboardAction = { onDone(state.text.toString()) },
+        onKeyboardAction = {
+            onDone(state.text.toString())
+            onImeDone()
+        },
         lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
         modifier = Modifier.typingField()
             .width(64.dp)

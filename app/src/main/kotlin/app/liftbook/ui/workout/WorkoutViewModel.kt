@@ -1,5 +1,7 @@
 package app.liftbook.ui.workout
 
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -130,6 +132,11 @@ class WorkoutViewModel(
     // Writes run one at a time, so a fast double tap can't log or materialize twice.
     private val writes = Mutex()
     private val undoEvents = Channel<UndoEvent>(Channel.BUFFERED)
+    // Kept here, not in the page, so an open exercise stays open across a trip to another tab.
+    private val expandedByPage = HashMap<Pair<LocalDate, Int>, SnapshotStateList<String>>()
+
+    fun expanded(page: WorkoutPage): SnapshotStateList<String> =
+        expandedByPage.getOrPut(page.date to page.position) { mutableStateListOf() }
     val undo: Flow<UndoEvent> = undoEvents.receiveAsFlow()
 
     val state: StateFlow<WorkoutUiState> =
@@ -342,20 +349,33 @@ class WorkoutViewModel(
                 val logged = ex.workoutExerciseId?.let { logsByExercise[it] }.orEmpty().associateBy { it.position }
                 val prev = previousByExercise[ex.exerciseId].orEmpty()
                 var above: SetUi? = null
+                // A value changed today carries down to the untouched sets below it: what was just lifted
+                // beats what was lifted last time.
+                var carryWeight: Int? = null
+                var carryReps: Int? = null
                 val sets = ex.setTypes.mapIndexed { i, type ->
                     val log = logged[i]
                     val draft = drafts[page.draftKey(ex.position, i)]
                     val last = prev.getOrNull(i) ?: prev.lastOrNull()
                     // An extra set or a first session falls back to the set above it.
+                    val prefillWeight = last?.weightGrams ?: above?.weightGrams
+                    val prefillReps = last?.reps ?: above?.reps
+                    val touched = log != null || draft != null
                     SetUi(
                         index = i,
                         type = type,
-                        weightGrams = log?.weightGrams ?: draft?.weightGrams ?: last?.weightGrams ?: above?.weightGrams,
-                        reps = log?.reps ?: draft?.reps ?: last?.reps ?: above?.reps,
+                        weightGrams = log?.weightGrams ?: draft?.weightGrams ?: carryWeight ?: prefillWeight,
+                        reps = log?.reps ?: draft?.reps ?: carryReps ?: prefillReps,
                         logId = log?.id,
-                        prefillWeightGrams = last?.weightGrams ?: above?.weightGrams,
-                        prefillReps = last?.reps ?: above?.reps,
-                    ).also { above = it }
+                        prefillWeightGrams = prefillWeight,
+                        prefillReps = prefillReps,
+                    ).also {
+                        above = it
+                        if (touched) {
+                            carryWeight = it.weightGrams.takeIf { w -> w != prefillWeight }
+                            carryReps = it.reps.takeIf { r -> r != prefillReps }
+                        }
+                    }
                 }
                 val open = sets.filter { !it.done }
                 val current = open.firstOrNull() ?: sets.lastOrNull()

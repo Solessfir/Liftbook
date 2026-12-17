@@ -90,6 +90,7 @@ fun LiftbookRoot() {
     val app = LocalContext.current.applicationContext as LiftbookApp
     val session = viewModel { SessionViewModel(app.container.sessionRepository, app.container.workoutRepository) { app.container.health.sync() } }
     val sessionRunning by session.running.collectAsStateWithLifecycle()
+    val sessionStart by session.startedAt.collectAsStateWithLifecycle()
     val (transfer, transferHost) = rememberTransferHost()
     val view = LocalView.current
     DisposableEffect(sessionRunning) {
@@ -171,6 +172,7 @@ fun LiftbookRoot() {
         FloatingNavBar(
             selected = top,
             sessionRunning = sessionRunning,
+            sessionStart = sessionStart,
             onSession = session::toggle,
             onSelect = { key ->
                 if (key == top && key == WorkoutKey) todayRequests.intValue++

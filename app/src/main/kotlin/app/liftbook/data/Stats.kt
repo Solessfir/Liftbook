@@ -64,7 +64,34 @@ data class Stats(
     val hasWorkouts: Boolean,
     /** Always the last four weeks (or the program), whatever range is picked. */
     val focus: Focus? = null,
+    /** Lifetime, whatever range is picked. */
+    val overall: OverallStrength? = null,
 )
+
+/**
+ * Average change of every lift's best e1RM against its own first session, one point per week.
+ * A lift keeps its last value in weeks it isn't done, so a rotation never reads as a dip.
+ */
+data class OverallStrength(val since: LocalDate, val percentPerWeek: List<Float>)
+
+internal fun overallStrength(sets: List<StatSet>): OverallStrength? {
+    val counted = sets.filter { it.counts() }
+    if (counted.isEmpty()) return null
+    val start = weekStart(counted.first().date)
+    val first = HashMap<Long, Int>()
+    val latest = HashMap<Long, Int>()
+    val points = counted.groupBy { ChronoUnit.WEEKS.between(start, weekStart(it.date)).toInt() }
+    val weeks = points.keys.max() + 1
+    val percent = List(weeks) { w ->
+        points[w].orEmpty().groupBy { it.exerciseId }.forEach { (id, rows) ->
+            val best = rows.mapNotNull { e1rmGrams(it.weightGrams, it.reps) }.maxOrNull() ?: return@forEach
+            first.putIfAbsent(id, best)
+            latest[id] = best
+        }
+        if (latest.isEmpty()) 0f else latest.entries.map { (id, v) -> v.toFloat() / first.getValue(id) - 1f }.average().toFloat() * 100f
+    }
+    return OverallStrength(counted.first().date, percent)
+}
 
 class StatsInput(
     val today: LocalDate,
@@ -192,6 +219,7 @@ fun computeStats(input: StatsInput): Stats {
         bodyWeight = bodyWeight,
         hasWorkouts = visits > 0,
         focus = focus(input.today, input.sets, input.exercises, input.programSets),
+        overall = overallStrength(input.sets),
     )
 }
 

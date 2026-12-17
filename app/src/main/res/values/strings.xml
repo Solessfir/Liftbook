@@ -31,6 +31,8 @@
     <string name="add_set">+ Set</string>
     <string name="remove_set">Remove</string>
     <string name="set_done">Set %1$d, %2$s kilograms, %3$d reps, done</string>
+    <string name="set_log">Log set</string>
+    <string name="set_undo">Un-log set</string>
     <string name="set_open">Set %1$d, %2$s kilograms, %3$s reps</string>
     <string name="log_all">Log all sets of %1$s</string>
     <string name="exercise_done">%1$s done</string>
@@ -145,6 +147,8 @@
     <string name="time_average">Average per visit</string>
     <string name="time_empty">Shows up once sets are logged during workouts.</string>
     <string name="strength">Strength</string>
+    <string name="overall_strength">Overall strength</string>
+    <string name="overall_strength_caption">Average e1RM change of all lifts since %1$s</string>
     <string name="strength_caption">Estimated 1RM in this period</string>
     <string name="no_change">No change</string>
     <string name="group_legs">Legs</string>

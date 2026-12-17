@@ -22,6 +22,9 @@ class SessionRepository(
 
     val running: Flow<Boolean> = dao.running().map { it != null }.distinctUntilChanged()
 
+    /** Start of the running session, or null when none runs. */
+    val startedAt: Flow<Instant?> = dao.running().map { it?.startedAt }.distinctUntilChanged()
+
     /** A set was logged on [workoutExerciseId]: starts a session if this is today's workout and none runs. */
     suspend fun onLogged(workoutExerciseId: Long, at: Instant) = lock.withLock {
         val workout = dao.workoutOf(workoutExerciseId) ?: return@withLock

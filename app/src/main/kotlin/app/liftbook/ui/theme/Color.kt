@@ -18,6 +18,10 @@ object LiftbookColors {
     /** Near-white, only for small state marks (done check, selected tab glyph). */
     val Mark = Color(0xFFF2F2F2)
     val Tonal = Color(0xFF48484D)
+
+    // Desaturated, so the session button reads as state without turning the bar into a traffic light.
+    val Go = Color(0xFF86BC92)
+    val Halt = Color(0xFFD9827B)
     val Primary = Color(0xFFC9C9CE)
     val OnPrimary = Color(0xFF111113)
 

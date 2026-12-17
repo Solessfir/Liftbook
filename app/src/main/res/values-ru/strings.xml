@@ -30,6 +30,8 @@
     <string name="add_set">+ Подход</string>
     <string name="remove_set">Удалить</string>
     <string name="set_done">Подход %1$d, %2$s килограммов, %3$d повторений, выполнен</string>
+    <string name="set_log">Отметить подход</string>
+    <string name="set_undo">Снять отметку</string>
     <string name="set_open">Подход %1$d, %2$s килограммов, %3$s повторений</string>
     <string name="log_all">Записать все подходы: %1$s</string>
     <string name="exercise_done">%1$s выполнено</string>
@@ -149,6 +151,8 @@
     <string name="time_average">В среднем за визит</string>
     <string name="time_empty">Появится, когда подходы отмечаются во время тренировки.</string>
     <string name="strength">Сила</string>
+    <string name="overall_strength">Общая сила</string>
+    <string name="overall_strength_caption">Среднее изменение 1ПМ всех упражнений с %1$s</string>
     <string name="strength_caption">Расчётный 1ПМ за период</string>
     <string name="no_change">Без изменений</string>
     <string name="group_legs">Ноги</string>

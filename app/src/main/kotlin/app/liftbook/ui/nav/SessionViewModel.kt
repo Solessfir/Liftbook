@@ -22,6 +22,9 @@ class SessionViewModel(
     val running: StateFlow<Boolean> =
         sessions.running.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    val startedAt: StateFlow<Instant?> =
+        sessions.startedAt.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     init {
         // Auto-stop needs no background work: it is checked whenever the app is open.
         viewModelScope.launch {

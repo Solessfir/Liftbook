@@ -141,6 +141,7 @@ fun StatsScreen(onExercise: (Long) -> Unit, onOverlayChange: (Boolean) -> Unit) 
             } else {
                 item(key = "consistency") { ConsistencyCard(s) }
                 item(key = "time") { TimeCard(s) }
+                s.overall?.takeIf { it.percentPerWeek.size >= 2 }?.let { o -> item(key = "overall") { OverallCard(o) } }
                 if (s.lifts.isNotEmpty()) item(key = "strength") { StrengthCard(s.lifts, onExercise) }
                 item(key = "volume") { VolumeCard(s) }
                 if (s.averageFeel != null) item(key = "feel") { FeelCard(s) }
@@ -337,6 +338,24 @@ private fun StrengthCard(lifts: List<LiftTrend>, onExercise: (Long) -> Unit) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun OverallCard(o: app.liftbook.data.OverallStrength) {
+    var selected by remember { mutableStateOf<Int?>(null) }
+    val shown = o.percentPerWeek[selected ?: o.percentPerWeek.lastIndex]
+    StatCard(
+        stringResource(R.string.overall_strength),
+        (if (shown >= 0f) "+" else "−") + String.format(java.util.Locale.ROOT, "%.1f%%", abs(shown)),
+        stringResource(R.string.overall_strength_caption, shortDate(o.since)),
+    ) {
+        LineChart(
+            o.percentPerWeek,
+            LiftbookColors.Text,
+            selected,
+            Modifier.chartSelection(o.percentPerWeek.size) { selected = if (selected == it) null else it },
+        )
     }
 }
 
