@@ -324,7 +324,7 @@ MVP = milestones 1-3 plus Markdown export. That already replaces the table in th
 
 One program, "Full Body", with three days done in any order. Every swipe step is 1 kg (loads never change by fractions); a seed version moves older installs to it. Existing installs get days B and C (and their new library exercises) once, through a seed version kept in settings, and only if the program still has a single day.
 
-Workout A, 24 working sets. The values from the first session are seeded as a logged workout dated 2026-12-09, so prefill starts from real numbers. Its set times are unknown, so the session duration is unknown.
+Workout A, 26 working sets. The values from the first session are seeded as a logged workout dated 2026-12-09, so prefill starts from real numbers. Its set times are unknown, so the session duration is unknown.
 
 | # | Exercise | Muscles | Sets × reps | Logged | Swipe step | Note |
 |---|---|---|---|---|---|---|
@@ -335,9 +335,10 @@ Workout A, 24 working sets. The values from the first session are seeded as a lo
 | 5 | Dumbbell Lateral Raise | Side delts | 3 × 12 | 5 kg | 1 kg | |
 | 6 | EZ-Bar Curl | Biceps | 3 × 12 | 20 kg | 1 kg | |
 | 7 | Cable Triceps Pushdown | Triceps | 3 × 12 | 32 kg | 1 kg | |
-| 8 | Standing Calf Raise | Calves | 3 × 12 | 80 kg | 1 kg | Machine starting resistance: 43 kg |
+| 8 | Seated Calf Raise | Calves | 3 × 12 | 80 kg | 1 kg | Machine starting resistance: 43 kg |
+| 9 | Machine Crunch | Abs | 2 × 12-15 | | 1 kg | |
 
-Workout B (back, shoulders, hamstrings), 23 working sets.
+Workout B (back, shoulders, hamstrings), 25 working sets.
 
 | # | Exercise | Muscles | Sets × reps | Note |
 |---|---|---|---|---|
@@ -346,10 +347,11 @@ Workout B (back, shoulders, hamstrings), 23 working sets.
 | 3 | Incline Dumbbell Press | Upper chest | 3 × 8-12 | |
 | 4 | Leg Press | Quads, glutes | 3 × 10-12 | |
 | 5 | Seated Dumbbell Press | Front delts | 2 × 8-12 | |
-| 6 | Reverse Pec Deck | Rear delts | 2 × 12-20 | |
-| 7 | Hammer Curl | Biceps, forearms | 2 × 10-12 | |
-| 8 | Seated Calf Raise | Calves | 3 × 12-20 | |
-| 9 | Machine Crunch | Abs | 2 × 12-15 | |
+| 6 | Cable Lateral Raise | Side delts | 2 × 12-20 | |
+| 7 | Reverse Pec Deck | Rear delts | 2 × 12-20 | |
+| 8 | Hammer Curl | Biceps, forearms | 2 × 10-12 | |
+| 9 | Seated Calf Raise | Calves | 3 × 12-20 | |
+| 10 | Machine Crunch | Abs | 2 × 12-15 | |
 
 Workout C (balanced, arms and isolation), 25 working sets.
 
@@ -362,9 +364,9 @@ Workout C (balanced, arms and isolation), 25 working sets.
 | 5 | Machine Leg Curl | Hamstrings | 3 × 10-15 | |
 | 6 | Cable Lateral Raise | Side delts | 3 × 12-20 | |
 | 7 | Preacher Curl | Biceps | 2 × 10-12 | |
-| 8 | Overhead Triceps Extension | Triceps | 2 × 10-15 | |
-| 9 | Reverse Wrist Curl | Forearms | 2 × 12-20 | |
-| 10 | Standing Calf Raise | Calves | 2 × 15-20 | |
+| 8 | Cable Triceps Pushdown | Triceps | 2 × 10-15 | |
+| 9 | Reverse Pec Deck | Rear delts | 2 × 12-20 | |
+| 10 | Seated Calf Raise | Calves | 2 × 15-20 | |
 
 ## 8. Risks
 

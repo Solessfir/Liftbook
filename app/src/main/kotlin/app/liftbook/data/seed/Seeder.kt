@@ -62,7 +62,8 @@ class Seeder(
     /**
      * Library additions for every older install. Version 2 adds days B and C to a program that still
      * has only its first day; version 3 moves day B's crunch from the cable to the machine; version 4
-     * makes every swipe step a whole kilo.
+     * makes every swipe step a whole kilo; version 5 applies the first week's review (more delt and
+     * ab work, the disliked overhead extension and standing calf raise swapped out).
      */
     private suspend fun topUp(from: Int) {
         val existing = db.exerciseDao().names().associateBy { it.name.lowercase() }
@@ -77,6 +78,39 @@ class Seeder(
         } else if (from < 3) {
             db.programDao().swapInDay(program, "Workout B", idByName.getValue("Cable Crunch"), idByName.getValue("Machine Crunch"))
         }
+        if (from < 5) firstWeekReview(program, idByName)
+    }
+
+    private suspend fun firstWeekReview(program: Long, idByName: Map<String, Long>) {
+        val programs = db.programDao()
+        val id = { name: String -> idByName.getValue(name) }
+        programs.swapInDay(program, "Workout C", id("Overhead Triceps Extension"), id("Cable Triceps Pushdown"))
+        programs.swapInDay(program, "Workout A", id("Standing Calf Raise"), id("Seated Calf Raise"))
+        programs.swapInDay(program, "Workout C", id("Standing Calf Raise"), id("Seated Calf Raise"))
+        programs.swapInDay(program, "Workout C", id("Reverse Wrist Curl"), id("Reverse Pec Deck"))
+        addTo(program, "Workout B", "Cable Lateral Raise", after = "Seated Dumbbell Press", sets = 2, repMin = 12, repMax = 20, id)
+        addTo(program, "Workout A", "Machine Crunch", after = null, sets = 2, repMin = 12, repMax = 15, id)
+        db.exerciseDao().setRating(id("Overhead Triceps Extension"), -1)
+        db.exerciseDao().setRating(id("Standing Calf Raise"), -1)
+    }
+
+    private suspend fun addTo(
+        program: Long, day: String, name: String, after: String?, sets: Int, repMin: Int, repMax: Int,
+        id: (String) -> Long,
+    ) {
+        val programs = db.programDao()
+        val dayId = programs.dayIdByName(program, day) ?: return
+        if (programs.countInDay(dayId, id(name)) > 0) return
+        val position = after?.let { programs.positionOf(dayId, id(it))?.plus(1) } ?: programs.nextPosition(dayId)
+        programs.shiftPositions(dayId, position)
+        programs.insertExercises(
+            listOf(
+                ProgramExerciseEntity(
+                    dayId = dayId, exerciseId = id(name), position = position, repMin = repMin, repMax = repMax,
+                    setTypes = List(sets) { SetType.Working },
+                )
+            )
+        )
     }
 
     private suspend fun insertDay(programId: Long, position: Int, day: SeedDay, idByName: Map<String, Long>): Long {
@@ -136,7 +170,7 @@ class Seeder(
 }
 
 /** Bumped when [Seeder.topUp] has something new for existing installs. */
-private const val SeedVersion = 4
+private const val SeedVersion = 5
 
 /** Mon/Wed/Fri-like spacing over four weeks before the first logged session. */
 private val BenchHistoryDays = listOf(30L, 28L, 26L, 23L, 21L, 19L, 16L, 14L, 12L, 9L, 7L, 5L, 2L)

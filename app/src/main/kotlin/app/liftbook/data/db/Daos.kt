@@ -89,6 +89,9 @@ interface ExerciseDao {
     @Insert
     suspend fun insertAll(exercises: List<ExerciseEntity>): List<Long>
 
+    @Query("UPDATE exercise SET rating = :rating WHERE id = :id")
+    suspend fun setRating(id: Long, rating: Int)
+
     @Query("SELECT COUNT(*) FROM exercise")
     suspend fun count(): Int
 
@@ -199,6 +202,21 @@ interface ProgramDao {
         """
     )
     suspend fun swapInDay(programId: Long, day: String, from: Long, to: Long)
+
+    @Query("SELECT id FROM program_day WHERE programId = :programId AND name = :day LIMIT 1")
+    suspend fun dayIdByName(programId: Long, day: String): Long?
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM program_exercise WHERE dayId = :dayId")
+    suspend fun nextPosition(dayId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM program_exercise WHERE dayId = :dayId AND exerciseId = :exerciseId")
+    suspend fun countInDay(dayId: Long, exerciseId: Long): Int
+
+    @Query("UPDATE program_exercise SET position = position + 1 WHERE dayId = :dayId AND position >= :from")
+    suspend fun shiftPositions(dayId: Long, from: Int)
+
+    @Query("SELECT position FROM program_exercise WHERE dayId = :dayId AND exerciseId = :exerciseId LIMIT 1")
+    suspend fun positionOf(dayId: Long, exerciseId: Long): Int?
 
     @Query("SELECT * FROM program_exercise WHERE dayId = :dayId ORDER BY position")
     suspend fun dayRows(dayId: Long): List<ProgramExerciseEntity>
