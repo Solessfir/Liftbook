@@ -236,7 +236,7 @@ internal fun SwipeToRemove(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
+    val skip by rememberUpdatedState(onSkip)
     val dismiss = rememberSwipeToDismissBoxState()
     // The box calls onDismiss again whenever it recomposes while still dismissed, which happens
     // before the removal reaches the list; a second call would remove the next row. Its state is
@@ -248,15 +248,19 @@ internal fun SwipeToRemove(
             removed = false
         }
     }
+    // A skip settles at the end anchor first, then springs back once it's handled.
+    LaunchedEffect(dismiss.currentValue) {
+        if (dismiss.currentValue == SwipeToDismissBoxValue.StartToEnd) {
+            skip?.invoke()
+            dismiss.reset()
+        }
+    }
     SwipeToDismissBox(
         state = dismiss,
         enableDismissFromStartToEnd = onSkip != null,
         gesturesEnabled = enabled,
         onDismiss = {
-            if (it == SwipeToDismissBoxValue.StartToEnd) {
-                onSkip?.invoke()
-                scope.launch { dismiss.reset() }
-            } else if (!removed) {
+            if (it == SwipeToDismissBoxValue.EndToStart && !removed) {
                 removed = true
                 onRemove()
             }
