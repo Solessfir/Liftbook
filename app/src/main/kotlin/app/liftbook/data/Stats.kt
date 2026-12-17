@@ -6,6 +6,7 @@ import app.liftbook.data.db.StatExercise
 import app.liftbook.data.db.StatSet
 import app.liftbook.data.markdown.e1rmGrams
 import app.liftbook.data.model.BodyWeightSource
+import app.liftbook.data.model.Equipment
 import app.liftbook.data.model.MuscleGroup
 import app.liftbook.data.model.SetType
 import java.time.DayOfWeek
@@ -268,6 +269,32 @@ data class ExerciseHistory(
     /** Most reps in one set, with its weight and date. */
     val mostReps: Triple<Int, Int, LocalDate>?,
 )
+
+/** Percent of body weight an exercise moves on top of its added weight; 0 where it isn't counted. */
+internal fun bodyweightPercent(exercise: StatExercise?): Int {
+    if (exercise?.equipment != Equipment.Bodyweight) return 0
+    val name = exercise.name.lowercase()
+    return when {
+        "pull-up" in name || "chin-up" in name || "dip" in name -> 100
+        "push-up" in name -> 65
+        else -> 0
+    }
+}
+
+/**
+ * Logged weight is only what was added (0 for a plain pull-up); stats count the body too, from the
+ * latest weigh-in on or before the set (the first one for older sets). Without any weigh-in, sets stay as logged.
+ */
+fun withBodyweight(sets: List<StatSet>, exercises: Map<Long, StatExercise>, weights: List<BodyWeightEntity>): List<StatSet> {
+    if (weights.isEmpty()) return sets
+    val sorted = weights.sortedBy { it.date }
+    return sets.map { s ->
+        val percent = bodyweightPercent(exercises[s.exerciseId])
+        if (percent == 0) return@map s
+        val body = sorted.lastOrNull { !it.date.isAfter(s.date) } ?: sorted.first()
+        s.copy(weightGrams = s.weightGrams + body.grams * percent / 100)
+    }
+}
 
 fun exerciseHistory(sets: List<StatSet>): ExerciseHistory {
     val sessions = sets.filter { it.counts() }.groupBy { it.workoutId }.map { (id, rows) ->

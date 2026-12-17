@@ -135,6 +135,7 @@ Only gym time is tracked; per-set and rest timing are not. A session works witho
 | Body weight | Line chart with 7-day moving average (manual entry or Health Connect `WeightRecord`) |
 | Overall strength | Lifetime line: per week, the average change of every lift's best e1RM against its own first session; a lift keeps its last value in weeks it isn't done |
 | Strength | Estimated 1RM per lift over time (Epley: `w × (1 + reps/30)`) |
+| Body weight in lifts | Bodyweight exercises are logged as added weight only (0 for a plain pull-up). Stats and the exercise history add the latest weigh-in on or before the set: all of it for pull-ups, chin-ups and dips, 65% for push-ups, none for the rest (leg raises, planks, back extensions). Without any weigh-in, sets count as logged |
 | Volume | Weekly sets per muscle group (stacked bar) and tonnage |
 | PRs | List of recent personal records (weight, reps at weight, e1RM) |
 | Feel | Workout feel (1-10) over time, alongside volume |

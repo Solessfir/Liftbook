@@ -60,7 +60,7 @@ class StatsRepository(
         }
         return combine(raw, range) { r, selected ->
             val z = zone()
-            computeStats(StatsInput(LocalDate.now(z), selected, z, r.sets, r.sessions, r.exercises, r.program, r.weights, r.programSets))
+            computeStats(StatsInput(LocalDate.now(z), selected, z, withBodyweight(r.sets, r.exercises, r.weights), r.sessions, r.exercises, r.program, r.weights, r.programSets))
         }.flowOn(Dispatchers.Default)
     }
 
@@ -89,7 +89,10 @@ class StatsRepository(
 
     fun exercise(id: Long): Flow<ExerciseEntity?> = dao.exercise(id)
 
-    fun history(id: Long): Flow<ExerciseHistory> = dao.setsOf(id).map(::exerciseHistory).flowOn(Dispatchers.Default)
+    fun history(id: Long): Flow<ExerciseHistory> =
+        combine(dao.setsOf(id), dao.exercises(), dao.bodyWeights()) { sets, exercises, weights ->
+            exerciseHistory(withBodyweight(sets, exercises.associateBy { it.id }, weights))
+        }.flowOn(Dispatchers.Default)
 
     fun tags(exerciseId: Long): Flow<List<TagState>> = dao.tagsFor(exerciseId)
 
