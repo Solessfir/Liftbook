@@ -80,6 +80,9 @@ internal data class EditRequest(val exercise: Int, val set: Int, val field: Fiel
 private val ChipShape = RoundedCornerShape(12.dp)
 private val SwipeThreshold = 88.dp
 private val StepDistance = 24.dp
+// Matches EquipmentIcon's size and end padding, so set marks and captions line up with the header.
+private val LeadWidth = 24.dp
+private val LeadGap = 12.dp
 
 @Composable
 internal fun ExerciseItem(
@@ -150,7 +153,8 @@ internal fun ExerciseItem(
         }
         ExpandBody(expanded) {
             Column(Modifier.padding(start = Dimens.Inset, end = Dimens.Inset, bottom = Dimens.Inset)) {
-                Column {
+                // Captions sit on the name's keyline; set marks center under the equipment icon.
+                Column(Modifier.padding(start = LeadWidth + LeadGap)) {
                         val caption = when {
                             exercise.lastTime != null -> stringResource(R.string.last_time, exercise.lastTime)
                             exercise.sets.any { it.weightGrams == null || it.reps == null } -> stringResource(R.string.first_time)
@@ -340,7 +344,7 @@ private fun SetRow(
                 .testTag("set_row"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SetMark(set.index, set.done, Modifier.width(24.dp))
+            SetMark(set.index, set.done, Modifier.padding(end = LeadGap).width(LeadWidth))
             ValueChip(
                 value = set.weightGrams,
                 step = incrementGrams,
@@ -513,7 +517,7 @@ private fun SetMark(index: Int, done: Boolean, modifier: Modifier = Modifier) {
         if (done) progress.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
         else progress.snapTo(0f)
     }
-    Box(modifier.height(20.dp), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.height(20.dp), contentAlignment = Alignment.Center) {
         if (!done) {
             Text("${index + 1}", style = MaterialTheme.typography.labelMedium, color = LiftbookColors.TextTertiary)
         } else {
