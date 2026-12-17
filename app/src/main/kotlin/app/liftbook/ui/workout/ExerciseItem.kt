@@ -340,7 +340,7 @@ private fun SetRow(
                 .testTag("set_row"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SetMark(set.index, set.done, Modifier.width(20.dp))
+            SetMark(set.index, set.done, Modifier.width(24.dp))
             ValueChip(
                 value = set.weightGrams,
                 step = incrementGrams,
@@ -519,9 +519,9 @@ private fun SetMark(index: Int, done: Boolean, modifier: Modifier = Modifier) {
         } else {
             val tick = LiftbookColors.OnPrimary
             val fill = LiftbookColors.Mark
-            Canvas(Modifier.size(18.dp)) {
+            Canvas(Modifier.size(16.dp)) {
                 val p = progress.value
-                val r = size.minDimension / 2 * p.coerceAtMost(1.15f)
+                val r = size.minDimension / 2 * p.coerceAtMost(1.1f)
                 drawCircle(fill, r)
                 val w = size.width
                 val path = androidx.compose.ui.graphics.Path().apply {
