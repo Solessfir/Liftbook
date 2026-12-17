@@ -63,7 +63,8 @@ class Seeder(
      * Library additions for every older install. Version 2 adds days B and C to a program that still
      * has only its first day; version 3 moves day B's crunch from the cable to the machine; version 4
      * makes every swipe step a whole kilo; version 5 applies the first week's review (more delt and
-     * ab work, the disliked overhead extension and standing calf raise swapped out).
+     * ab work, the disliked overhead extension and standing calf raise swapped out); version 6 fixes
+     * the 2026-12-17 log and stops counting the EZ bar, whose plates are logged on their own.
      */
     private suspend fun topUp(from: Int) {
         val existing = db.exerciseDao().names().associateBy { it.name.lowercase() }
@@ -79,6 +80,10 @@ class Seeder(
             db.programDao().swapInDay(program, "Workout B", idByName.getValue("Cable Crunch"), idByName.getValue("Machine Crunch"))
         }
         if (from < 5) firstWeekReview(program, idByName)
+        if (from < 6) {
+            db.exerciseDao().setBar(idByName.getValue("EZ-Bar Curl"), 0)
+            fixDec17(idByName)
+        }
     }
 
     private suspend fun firstWeekReview(program: Long, idByName: Map<String, Long>) {
@@ -92,6 +97,22 @@ class Seeder(
         addTo(program, "Workout A", "Machine Crunch", after = null, sets = 2, repMin = 12, repMax = 15, id)
         db.exerciseDao().setRating(id("Overhead Triceps Extension"), -1)
         db.exerciseDao().setRating(id("Standing Calf Raise"), -1)
+    }
+
+    /** That day's machines differed from the plan, and two lifts were skipped; logged values stay. */
+    private suspend fun fixDec17(idByName: Map<String, Long>) {
+        val id = { name: String -> idByName.getValue(name) }
+        val workouts = db.workoutDao()
+        val workoutId = workouts.workoutAt(LocalDate.of(2026, 12, 17), 0) ?: return
+        val swaps = mapOf(id("Hack Squat") to id("Seated Leg Press"), id("Barbell Shrug") to id("Machine Front Pulldown"))
+        val skipped = setOf(id("Machine Leg Curl"), id("Dumbbell Lateral Raise"))
+        val rows = workouts.workoutRows(workoutId)
+        val logs = workouts.workoutLogs(workoutId)
+        val logged = logs.mapTo(HashSet()) { it.workoutExerciseId }
+        val kept = rows.filter { it.exerciseId !in skipped || it.id in logged }
+        workouts.clearWorkout(workoutId)
+        workouts.insertExercises(kept.mapIndexed { i, r -> r.copy(position = i, exerciseId = swaps[r.exerciseId] ?: r.exerciseId) })
+        workouts.insertSets(logs.map { it.copy(id = 0, exerciseId = swaps[it.exerciseId] ?: it.exerciseId) })
     }
 
     private suspend fun addTo(
@@ -170,7 +191,7 @@ class Seeder(
 }
 
 /** Bumped when [Seeder.topUp] has something new for existing installs. */
-private const val SeedVersion = 5
+private const val SeedVersion = 6
 
 /** Mon/Wed/Fri-like spacing over four weeks before the first logged session. */
 private val BenchHistoryDays = listOf(30L, 28L, 26L, 23L, 21L, 19L, 16L, 14L, 12L, 9L, 7L, 5L, 2L)

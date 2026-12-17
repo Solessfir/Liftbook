@@ -89,6 +89,9 @@ interface ExerciseDao {
     @Insert
     suspend fun insertAll(exercises: List<ExerciseEntity>): List<Long>
 
+    @Query("UPDATE exercise SET barGrams = :barGrams WHERE id = :id")
+    suspend fun setBar(id: Long, barGrams: Int)
+
     @Query("UPDATE exercise SET rating = :rating WHERE id = :id")
     suspend fun setRating(id: Long, rating: Int)
 
