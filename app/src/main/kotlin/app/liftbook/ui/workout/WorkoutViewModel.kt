@@ -50,6 +50,7 @@ data class SetUi(
     /** The prefilled values (last time, or the set above), which a long-press goes back to. */
     val prefillWeightGrams: Int? = null,
     val prefillReps: Int? = null,
+    val skipped: Boolean = false,
 ) {
     val done: Boolean get() = logId != null
 }
@@ -84,8 +85,10 @@ data class ExerciseUi(
     val canLogAll: Boolean,
     /** Advice imported from an AI reply, shown on today's and later pages. */
     val focus: FocusRow? = null,
+    val skipped: Boolean = false,
 ) {
-    val setCount: Int get() = sets.size
+    /** Sets that aren't skipped. */
+    val activeCount: Int get() = sets.count { !it.skipped }
 }
 
 @Immutable
@@ -113,7 +116,7 @@ data class DayUi(val id: Long, val name: String)
 
 /** A change that can be taken back from the snackbar. */
 class UndoEvent(val kind: Kind, val exerciseName: String, internal val undo: suspend () -> Unit) {
-    enum class Kind { Logged, SetRemoved, Removed, Skipped, Swapped, Added, FocusDismissed }
+    enum class Kind { Logged, Removed, Swapped, Added, FocusDismissed }
 }
 
 /** Values typed or swiped on a set that isn't logged yet. */
@@ -211,7 +214,7 @@ class WorkoutViewModel(
     /** Logs every open set of an exercise with its shown values. */
     fun logAll(page: WorkoutPage, exercise: ExerciseUi) {
         if (!exercise.canLogAll) return
-        val open = exercise.sets.filter { !it.done }
+        val open = exercise.sets.filter { !it.done && !it.skipped }
         write {
             val ex = workoutExercise(page, exercise.position) ?: return@write
             val ids = repository.logSets(open.map { ex.log(it.index, it.type, it.weightGrams!!, it.reps!!) })
@@ -225,7 +228,7 @@ class WorkoutViewModel(
         val index = after.index + 1
         write {
             val ex = workoutExercise(page, exercise) ?: return@write
-            repository.addSet(ex.id, ex.setTypes, index, after.type)
+            repository.addSet(ex.id, ex.setTypes, ex.skippedSets, index, after.type)
             drafts.update { d ->
                 d.shifted(page, exercise, from = index, delta = 1) +
                     (page.draftKey(exercise, index) to Draft(after.weightGrams, after.reps))
@@ -233,22 +236,23 @@ class WorkoutViewModel(
         }
     }
 
-    /** Removes a set from this workout; the last remaining set stays. */
-    fun removeSet(page: WorkoutPage, exercise: Int, set: SetUi, name: String) {
+    /** Skips the exercise this time, or brings it back. */
+    fun toggleSkip(page: WorkoutPage, exercise: ExerciseUi) {
+        write {
+            val ex = workoutExercise(page, exercise.position) ?: return@write
+            repository.setSkipped(ex.id, !exercise.skipped)
+        }
+    }
+
+    /** Skips one set this time, or brings it back; a done set is un-logged first, keeping its values. */
+    fun toggleSetSkip(page: WorkoutPage, exercise: Int, set: SetUi) {
         write {
             val ex = workoutExercise(page, exercise) ?: return@write
-            if (ex.setTypes.size <= 1) return@write
-            val log = latest[page.cacheKey]?.logs?.firstOrNull { it.id == set.logId }
-            val types = ex.setTypes
-            val before = drafts.value
-            repository.removeSet(ex.id, types, set.index, set.logId)
-            drafts.update { d ->
-                (d - page.draftKey(exercise, set.index)).shifted(page, exercise, from = set.index + 1, delta = -1)
+            set.logId?.let {
+                drafts.update { d -> d + (page.draftKey(exercise, set.index) to Draft(set.weightGrams, set.reps)) }
+                repository.deleteSets(listOf(it))
             }
-            undoEvents.send(UndoEvent(UndoEvent.Kind.SetRemoved, name) {
-                repository.restoreSet(ex.id, types, set.index, log)
-                drafts.value = before
-            })
+            repository.setSkippedSets(ex.id, ex.skippedSets xor (1 shl set.index))
         }
     }
 
@@ -318,10 +322,10 @@ class WorkoutViewModel(
         if (index < 0) return null
         val (_, ids) = repository.materialize(page, data.exercises)
         val ex = data.exercises[index]
-        return StoredExercise(ids[index], ex.exerciseId, ex.setTypes)
+        return StoredExercise(ids[index], ex.exerciseId, ex.setTypes, ex.skippedSets)
     }
 
-    private class StoredExercise(val id: Long, val exerciseId: Long, val setTypes: List<SetType>) {
+    private class StoredExercise(val id: Long, val exerciseId: Long, val setTypes: List<SetType>, val skippedSets: Int) {
         fun log(index: Int, type: SetType, weightGrams: Int, reps: Int) = SetLogEntity(
             workoutExerciseId = id,
             exerciseId = exerciseId,
@@ -369,6 +373,7 @@ class WorkoutViewModel(
                         logId = log?.id,
                         prefillWeightGrams = prefillWeight,
                         prefillReps = prefillReps,
+                        skipped = ex.skippedSets and (1 shl i) != 0,
                     ).also {
                         above = it
                         if (touched) {
@@ -377,7 +382,7 @@ class WorkoutViewModel(
                         }
                     }
                 }
-                val open = sets.filter { !it.done }
+                val open = sets.filter { !it.done && !it.skipped }
                 val current = open.firstOrNull() ?: sets.lastOrNull()
                 val occurrence = exercises.take(exercises.indexOf(ex)).count { it.exerciseId == ex.exerciseId }
                 val bar = ex.barGrams ?: barGrams(ex.equipment)
@@ -391,7 +396,7 @@ class WorkoutViewModel(
                     primaryMuscles = ex.primaryMuscles,
                     secondaryMuscles = ex.secondaryMuscles,
                     target = ex.target(),
-                    doneCount = sets.size - open.size,
+                    doneCount = sets.count { it.done },
                     sets = sets,
                     lastTime = prev.takeIf { it.isNotEmpty() }?.let { p -> setsSummary(p.map { SetValues(it.weightGrams, it.reps) }) },
                     plates = bar?.let { b -> current?.weightGrams?.let { platesPerSide(it, b, plates) } },
@@ -405,6 +410,7 @@ class WorkoutViewModel(
                     howToUrl = ex.howToUrl ?: videoSearch(ex.name),
                     canLogAll = open.isNotEmpty() && open.all { it.weightGrams != null && it.reps != null },
                     focus = focus[ex.exerciseId],
+                    skipped = ex.skipped,
                 )
             },
         )

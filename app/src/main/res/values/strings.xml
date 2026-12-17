@@ -14,7 +14,6 @@
     <string name="exercises_library">Library</string>
     <string name="no_program">No program yet.</string>
     <string name="logged">%1$s logged</string>
-    <string name="set_removed">Set removed from %1$s</string>
     <string name="undo">Undo</string>
     <string name="last_time">Last time %1$s</string>
     <string name="first_time">First time · swipe or tap a value to set it</string>
@@ -41,8 +40,10 @@
     <string name="edit_program">Edit program</string>
     <string name="done">Done</string>
     <string name="exercise_removed">%1$s removed</string>
-    <string name="exercise_skipped">%1$s skipped this time</string>
     <string name="skip_exercise">Skip this time</string>
+    <string name="skip_set">Skip</string>
+    <string name="unskip">Bring back</string>
+    <string name="skipped">Skipped</string>
     <string name="swapped">Swapped to %1$s</string>
     <string name="add_exercise">Add exercise</string>
     <string name="carry_to_workout">Drag into a workout</string>

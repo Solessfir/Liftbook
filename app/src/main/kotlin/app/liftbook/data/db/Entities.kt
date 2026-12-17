@@ -1,5 +1,6 @@
 package app.liftbook.data.db
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
@@ -119,6 +120,10 @@ data class WorkoutExerciseEntity(
     val repMax: Int,
     val setTypes: List<SetType>,
     val note: String? = null,
+    /** Skipped this time: shown greyed out, kept so it can come back. */
+    @ColumnInfo(defaultValue = "0") val skipped: Boolean = false,
+    /** Bit n set: set n is skipped this time. */
+    @ColumnInfo(defaultValue = "0") val skippedSets: Int = 0,
 )
 
 @Entity(

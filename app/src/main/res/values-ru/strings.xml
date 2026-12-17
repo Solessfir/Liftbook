@@ -13,7 +13,6 @@
     <string name="exercises_library">Библиотека</string>
     <string name="no_program">Программы пока нет.</string>
     <string name="logged">%1$s: записано</string>
-    <string name="set_removed">Подход удалён: %1$s</string>
     <string name="undo">Отменить</string>
     <string name="last_time">В прошлый раз %1$s</string>
     <string name="first_time">Впервые · проведите или коснитесь значения</string>
@@ -40,8 +39,10 @@
     <string name="edit_program">Изменить программу</string>
     <string name="done">Готово</string>
     <string name="exercise_removed">%1$s удалено</string>
-    <string name="exercise_skipped">%1$s пропущено в этот раз</string>
     <string name="skip_exercise">Пропустить в этот раз</string>
+    <string name="skip_set">Пропустить</string>
+    <string name="unskip">Вернуть</string>
+    <string name="skipped">Пропущено</string>
     <string name="swapped">Заменено на %1$s</string>
     <string name="carry_to_workout">Перетащить в тренировку</string>
     <string name="exercise_added">%1$s добавлено</string>

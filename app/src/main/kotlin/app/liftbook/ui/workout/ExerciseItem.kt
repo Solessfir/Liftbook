@@ -41,6 +41,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -83,6 +84,7 @@ private val StepDistance = 24.dp
 // Matches EquipmentIcon's size and end padding, so set marks and captions line up with the header.
 private val LeadWidth = 24.dp
 private val LeadGap = 12.dp
+private const val SkippedAlpha = 0.38f
 
 @Composable
 internal fun ExerciseItem(
@@ -96,7 +98,7 @@ internal fun ExerciseItem(
     onValues: (SetUi, Int?, Int?) -> Unit,
     onCheck: (SetUi) -> Unit,
     onAdd: (SetUi) -> Unit,
-    onRemove: (SetUi) -> Unit,
+    onSkip: (SetUi) -> Unit,
     onDismissFocus: () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
@@ -124,6 +126,7 @@ internal fun ExerciseItem(
                     },
                 )
                 .padding(start = Dimens.Inset, end = Dimens.Inset - 10.dp, top = 10.dp, bottom = 10.dp)
+                .alpha(if (exercise.skipped) SkippedAlpha else 1f)
                 .testTag("exercise_header"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -170,13 +173,12 @@ internal fun ExerciseItem(
                         SetRow(
                             set = set,
                             incrementGrams = exercise.incrementGrams,
-                            setCount = exercise.setCount,
                             editRequest = editRequest?.takeIf { it.set == set.index }?.field,
                             onEditStarted = onEditStarted,
                             onValues = { w, r -> onValues(set, w, r) },
                             onCheck = { onCheck(set) },
                             onAdd = { onAdd(set) },
-                            onRemove = { onRemove(set) },
+                            onSkip = { onSkip(set) },
                         )
                     }
                 }
@@ -218,7 +220,7 @@ private fun Caption(text: String, tertiary: Boolean = false) {
 /** "3 × 8", "2 / 3" while in progress, a check when done. Tapping logs every open set. */
 @Composable
 private fun Target(exercise: ExerciseUi, onLogAll: () -> Unit) {
-    val done = exercise.doneCount == exercise.setCount
+    val done = exercise.activeCount > 0 && exercise.doneCount >= exercise.activeCount
     val description = if (done) {
         stringResource(R.string.exercise_done, exercise.name)
     } else {
@@ -228,14 +230,15 @@ private fun Target(exercise: ExerciseUi, onLogAll: () -> Unit) {
         Modifier
             .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = !done, role = Role.Button, onClick = onLogAll)
+            .clickable(enabled = !done && !exercise.skipped, role = Role.Button, onClick = onLogAll)
             .semantics { contentDescription = description }
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         when {
+            exercise.skipped -> TargetText(stringResource(R.string.skipped))
             done -> CheckMark(done = true)
-            exercise.doneCount > 0 -> TargetText("${exercise.doneCount} / ${exercise.setCount}")
+            exercise.doneCount > 0 -> TargetText("${exercise.doneCount} / ${exercise.activeCount}")
             else -> TargetText(exercise.target)
         }
     }
@@ -254,27 +257,23 @@ private fun TargetText(text: String) {
 private fun SetRow(
     set: SetUi,
     incrementGrams: Int,
-    setCount: Int,
     editRequest: Field?,
     onEditStarted: () -> Unit,
     onValues: (Int?, Int?) -> Unit,
     onCheck: () -> Unit,
     onAdd: () -> Unit,
-    onRemove: () -> Unit,
+    onSkip: () -> Unit,
 ) {
     // The swipe handler outlives recompositions, so it must call the latest callbacks.
     val add by rememberUpdatedState(onAdd)
-    val remove by rememberUpdatedState(onRemove)
+    val skip by rememberUpdatedState(onSkip)
     val offset = remember { Animatable(0f) }
-    val canRemove = setCount > 1
-    // After a removal this slot shows the next set; bring it back only once that data has arrived.
-    // The count is a key too: a duplicated set moving up has the same values as the one removed.
-    LaunchedEffect(set, setCount) { if (offset.value != 0f) offset.snapTo(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val threshold = with(LocalDensity.current) { SwipeThreshold.toPx() }
     val weightText = set.weightGrams?.let { formatKg(it) } ?: "–"
     val doneNow by rememberUpdatedState(set.done)
+    val skippedNow by rememberUpdatedState(set.skipped)
     val check by rememberUpdatedState(onCheck)
     var repsNext by remember { mutableStateOf(false) }
     val toggleLabel = stringResource(if (set.done) R.string.set_undo else R.string.set_log)
@@ -289,16 +288,18 @@ private fun SetRow(
         Row(Modifier.matchParentSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             SwipeHint(stringResource(R.string.add_set), Modifier.graphicsLayer { alpha = (offset.value / threshold).coerceIn(0f, 1f) })
             Spacer(Modifier.weight(1f))
-            if (canRemove) {
-                SwipeHint(stringResource(R.string.remove_set), Modifier.graphicsLayer { alpha = (-offset.value / threshold).coerceIn(0f, 1f) })
-            }
+            SwipeHint(
+                stringResource(if (set.skipped) R.string.unskip else R.string.skip_set),
+                Modifier.graphicsLayer { alpha = (-offset.value / threshold).coerceIn(0f, 1f) },
+            )
         }
         Row(
             Modifier
                 .matchParentSize()
                 .offset { IntOffset(offset.value.roundToInt(), 0) }
                 .background(LiftbookColors.Surface1)
-                .pointerInput(canRemove) {
+                .alpha(if (set.skipped) SkippedAlpha else 1f)
+                .pointerInput(Unit) {
                     var crossed = false
                     detectHorizontalDragGestures(
                         onDragStart = { crossed = false },
@@ -310,9 +311,9 @@ private fun SetRow(
                                         offset.animateTo(0f)
                                         add()
                                     }
-                                    o <= -threshold && canRemove -> {
-                                        offset.animateTo(-size.width.toFloat())
-                                        remove()
+                                    o <= -threshold -> {
+                                        skip()
+                                        offset.animateTo(0f)
                                     }
                                     else -> offset.animateTo(0f)
                                 }
@@ -321,8 +322,7 @@ private fun SetRow(
                         onDragCancel = { scope.launch { offset.animateTo(0f) } },
                     ) { change, dx ->
                         change.consume()
-                        val max = if (canRemove) Float.POSITIVE_INFINITY else 0f
-                        val next = (offset.value + dx).coerceIn(-max, Float.POSITIVE_INFINITY)
+                        val next = offset.value + dx
                         if (abs(next) >= threshold != crossed) {
                             crossed = abs(next) >= threshold
                             if (crossed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
@@ -333,6 +333,7 @@ private fun SetRow(
                 // Chips take their own taps, so a double tap anywhere else on the row toggles the set.
                 .pointerInput(Unit) {
                     detectTapGestures(onDoubleTap = {
+                        if (skippedNow) return@detectTapGestures
                         if (!doneNow) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         check()
                     })

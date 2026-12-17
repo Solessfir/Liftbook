@@ -45,6 +45,8 @@ data class WorkoutExerciseRow(
     val repMax: Int,
     val setTypes: List<SetType>,
     val note: String?,
+    val skipped: Boolean,
+    val skippedSets: Int,
 )
 
 data class LibraryRow(
@@ -322,7 +324,7 @@ interface WorkoutDao {
     @Query(
         """
         SELECT we.id, we.workoutId, we.exerciseId, e.name, e.primaryMuscles, e.secondaryMuscles, e.equipment, e.incrementGrams, e.barGrams, e.howToUrl,
-               we.position, we.repMin, we.repMax, we.setTypes, we.note
+               we.position, we.repMin, we.repMax, we.setTypes, we.note, we.skipped, we.skippedSets
         FROM workout_exercise we
         JOIN exercise e ON e.id = we.exerciseId
         WHERE we.workoutId = :workoutId
@@ -393,6 +395,12 @@ interface WorkoutDao {
 
     @Query("UPDATE set_log SET position = position + :delta WHERE workoutExerciseId = :workoutExerciseId AND position >= :from")
     suspend fun shiftSets(workoutExerciseId: Long, from: Int, delta: Int)
+
+    @Query("UPDATE workout_exercise SET skipped = :skipped WHERE id = :id")
+    suspend fun updateSkipped(id: Long, skipped: Boolean)
+
+    @Query("UPDATE workout_exercise SET skippedSets = :mask WHERE id = :id")
+    suspend fun updateSkippedSets(id: Long, mask: Int)
 
     @Query("UPDATE workout_exercise SET setTypes = :setTypes WHERE id = :id")
     suspend fun updateSetTypes(id: Long, setTypes: List<SetType>)

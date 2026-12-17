@@ -87,7 +87,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.liftbook.LiftbookApp
 import app.liftbook.R
-import app.liftbook.data.EditScope
 import app.liftbook.data.PlanEdit
 import app.liftbook.data.RoundDotsUi
 import app.liftbook.data.WorkoutPage
@@ -188,9 +187,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
 
     val snackbar = remember { SnackbarHostState() }
     val loggedText = stringResource(R.string.logged)
-    val removedText = stringResource(R.string.set_removed)
     val exerciseRemovedText = stringResource(R.string.exercise_removed)
-    val skippedText = stringResource(R.string.exercise_skipped)
     val swappedText = stringResource(R.string.swapped)
     val addedText = stringResource(R.string.exercise_added)
     val focusDismissedText = stringResource(R.string.focus_dismissed)
@@ -201,9 +198,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
             launch {
                 val text = when (event.kind) {
                     UndoEvent.Kind.Logged -> loggedText
-                    UndoEvent.Kind.SetRemoved -> removedText
                     UndoEvent.Kind.Removed -> exerciseRemovedText
-                    UndoEvent.Kind.Skipped -> skippedText
                     UndoEvent.Kind.Swapped -> swappedText
                     UndoEvent.Kind.Added -> addedText
                     UndoEvent.Kind.FocusDismissed -> focusDismissedText
@@ -462,14 +457,17 @@ private fun WorkoutPageContent(
                 Box(Modifier.animateItem()) {
                     SwipeToRemove(
                         onRemove = { vm.edit(page, PlanEdit.Remove(i), vm.defaultScope(page), UndoEvent.Kind.Removed, ex.name) },
-                        onSkip = { vm.edit(page, PlanEdit.Remove(i), EditScope.ThisWorkout, UndoEvent.Kind.Skipped, ex.name) },
+                        onSkip = { vm.toggleSkip(page, ex) },
+                        skipped = ex.skipped,
+                        // An open card's set rows take sideways swipes themselves.
+                        enabled = !isExpanded,
                     ) {
                         ExerciseItem(
                             exercise = ex,
                             expanded = isExpanded,
                             editRequest = editRequest?.takeIf { it.exercise == ex.position },
                             onEditStarted = { editRequest = null },
-                            onToggle = { if (isExpanded) expanded.remove(ex.key) else expanded.add(ex.key) },
+                            onToggle = { if (isExpanded) expanded.remove(ex.key) else if (!ex.skipped) expanded.add(ex.key) },
                             onInfo = { onInfo(ex.key) },
                             onLogAll = {
                                 if (ex.canLogAll) {
@@ -488,7 +486,7 @@ private fun WorkoutPageContent(
                                 }
                             },
                             onAdd = { set -> vm.addSet(page, ex.position, set) },
-                            onRemove = { set -> vm.removeSet(page, ex.position, set, ex.name) },
+                            onSkip = { set -> vm.toggleSetSkip(page, ex.position, set) },
                         )
                     }
                 }

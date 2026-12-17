@@ -226,10 +226,17 @@ private fun EditRow(
 
 /**
  * Swipe right to left past the threshold to remove; the red wash says what will happen. With
- * [onSkip], a left to right swipe drops the row from this workout only.
+ * [onSkip], a left to right swipe skips the row this time (or brings it back) and springs back.
  */
 @Composable
-internal fun SwipeToRemove(onRemove: () -> Unit, onSkip: (() -> Unit)? = null, content: @Composable () -> Unit) {
+internal fun SwipeToRemove(
+    onRemove: () -> Unit,
+    onSkip: (() -> Unit)? = null,
+    skipped: Boolean = false,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
     val dismiss = rememberSwipeToDismissBoxState()
     // The box calls onDismiss again whenever it recomposes while still dismissed, which happens
     // before the removal reaches the list; a second call would remove the next row. Its state is
@@ -244,10 +251,14 @@ internal fun SwipeToRemove(onRemove: () -> Unit, onSkip: (() -> Unit)? = null, c
     SwipeToDismissBox(
         state = dismiss,
         enableDismissFromStartToEnd = onSkip != null,
+        gesturesEnabled = enabled,
         onDismiss = {
-            if (!removed) {
+            if (it == SwipeToDismissBoxValue.StartToEnd) {
+                onSkip?.invoke()
+                scope.launch { dismiss.reset() }
+            } else if (!removed) {
                 removed = true
-                if (it == SwipeToDismissBoxValue.StartToEnd) onSkip?.invoke() else onRemove()
+                onRemove()
             }
         },
         backgroundContent = {
@@ -260,7 +271,7 @@ internal fun SwipeToRemove(onRemove: () -> Unit, onSkip: (() -> Unit)? = null, c
                     .padding(start = Dimens.Inset),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Text(stringResource(R.string.skip_exercise), style = MaterialTheme.typography.labelLarge, color = LiftbookColors.Text)
+                Text(stringResource(if (skipped) R.string.unskip else R.string.skip_exercise), style = MaterialTheme.typography.labelLarge, color = LiftbookColors.Text)
             } else if (dismiss.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(
                 Modifier
                     .fillMaxSize()

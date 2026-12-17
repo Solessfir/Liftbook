@@ -54,6 +54,8 @@ data class PageExercise(
     val repMax: Int,
     val setTypes: List<SetType>,
     val note: String?,
+    val skipped: Boolean = false,
+    val skippedSets: Int = 0,
 )
 
 data class PageData(
@@ -108,7 +110,7 @@ class WorkoutRepository(
                     rows.map {
                         PageExercise(
                             it.id, it.exerciseId, it.name, it.primaryMuscles, it.secondaryMuscles, it.equipment, it.incrementGrams,
-                            it.barGrams, it.howToUrl, it.position, it.repMin, it.repMax, it.setTypes, it.note,
+                            it.barGrams, it.howToUrl, it.position, it.repMin, it.repMax, it.setTypes, it.note, it.skipped, it.skippedSets,
                         )
                     }
                 }
@@ -197,28 +199,18 @@ class WorkoutRepository(
     suspend fun setFeel(workoutId: Long, feel: Int?) = dao.updateFeel(workoutId, feel)
 
 
-    /** Inserts a set of [type] at [index], shifting later logged sets down. */
-    suspend fun addSet(workoutExerciseId: Long, setTypes: List<SetType>, index: Int, type: SetType) =
+    /** Inserts a set of [type] at [index], shifting later logged and skipped sets down. */
+    suspend fun addSet(workoutExerciseId: Long, setTypes: List<SetType>, skippedSets: Int, index: Int, type: SetType) =
         db.withWriteTransaction {
             dao.shiftSets(workoutExerciseId, index, 1)
             dao.updateSetTypes(workoutExerciseId, setTypes.toMutableList().apply { add(index, type) })
+            val low = skippedSets and ((1 shl index) - 1)
+            dao.updateSkippedSets(workoutExerciseId, low or ((skippedSets ushr index) shl (index + 1)))
         }
 
-    /** Removes the set at [index] with its log, shifting later logged sets up. */
-    suspend fun removeSet(workoutExerciseId: Long, setTypes: List<SetType>, index: Int, logId: Long?) =
-        db.withWriteTransaction {
-            if (logId != null) dao.deleteSets(listOf(logId))
-            dao.shiftSets(workoutExerciseId, index + 1, -1)
-            dao.updateSetTypes(workoutExerciseId, setTypes.toMutableList().apply { removeAt(index) })
-        }
+    suspend fun setSkipped(workoutExerciseId: Long, skipped: Boolean) = dao.updateSkipped(workoutExerciseId, skipped)
 
-    /** Undo for [removeSet]: puts the set and its log back. */
-    suspend fun restoreSet(workoutExerciseId: Long, setTypes: List<SetType>, index: Int, log: SetLogEntity?) =
-        db.withWriteTransaction {
-            dao.shiftSets(workoutExerciseId, index, 1)
-            dao.updateSetTypes(workoutExerciseId, setTypes)
-            if (log != null) dao.insertSet(log)
-        }
+    suspend fun setSkippedSets(workoutExerciseId: Long, mask: Int) = dao.updateSkippedSets(workoutExerciseId, mask)
 
     fun pickerRows(): Flow<List<PickerRow>> = db.exerciseDao().pickerRows()
 
@@ -253,9 +245,13 @@ class WorkoutRepository(
                     val plan = rows.map { PlanRow(it.id, it.exerciseId, it.repMin, it.repMax, it.setTypes, it.note) }.toMutableList()
                     plan.apply(edit)
                     dao.clearWorkout(id)
+                    val old = rows.associateBy { it.id }
                     dao.insertExercises(
                         plan.mapIndexed { i, r ->
-                            WorkoutExerciseEntity(r.id, id, r.exerciseId, i, r.repMin, r.repMax, r.setTypes, r.note)
+                            WorkoutExerciseEntity(
+                                r.id, id, r.exerciseId, i, r.repMin, r.repMax, r.setTypes, r.note,
+                                skipped = old[r.id]?.skipped ?: false, skippedSets = old[r.id]?.skippedSets ?: 0,
+                            )
                         }
                     )
                     // Logs follow their row; a swapped row is new, so the old exercise's logs go with it.
