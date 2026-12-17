@@ -41,6 +41,8 @@
     <string name="edit_program">Edit program</string>
     <string name="done">Done</string>
     <string name="exercise_removed">%1$s removed</string>
+    <string name="exercise_skipped">%1$s skipped this time</string>
+    <string name="skip_exercise">Skip this time</string>
     <string name="swapped">Swapped to %1$s</string>
     <string name="add_exercise">Add exercise</string>
     <string name="carry_to_workout">Drag into a workout</string>

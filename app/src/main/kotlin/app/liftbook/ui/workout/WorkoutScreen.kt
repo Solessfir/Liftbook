@@ -87,6 +87,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.liftbook.LiftbookApp
 import app.liftbook.R
+import app.liftbook.data.EditScope
 import app.liftbook.data.PlanEdit
 import app.liftbook.data.RoundDotsUi
 import app.liftbook.data.WorkoutPage
@@ -189,6 +190,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
     val loggedText = stringResource(R.string.logged)
     val removedText = stringResource(R.string.set_removed)
     val exerciseRemovedText = stringResource(R.string.exercise_removed)
+    val skippedText = stringResource(R.string.exercise_skipped)
     val swappedText = stringResource(R.string.swapped)
     val addedText = stringResource(R.string.exercise_added)
     val focusDismissedText = stringResource(R.string.focus_dismissed)
@@ -201,6 +203,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                     UndoEvent.Kind.Logged -> loggedText
                     UndoEvent.Kind.SetRemoved -> removedText
                     UndoEvent.Kind.Removed -> exerciseRemovedText
+                    UndoEvent.Kind.Skipped -> skippedText
                     UndoEvent.Kind.Swapped -> swappedText
                     UndoEvent.Kind.Added -> addedText
                     UndoEvent.Kind.FocusDismissed -> focusDismissedText
@@ -457,7 +460,10 @@ private fun WorkoutPageContent(
             item(key = ex.key, contentType = 0) {
                 val isExpanded = ex.key in expanded
                 Box(Modifier.animateItem()) {
-                    SwipeToRemove({ vm.edit(page, PlanEdit.Remove(i), vm.defaultScope(page), UndoEvent.Kind.Removed, ex.name) }) {
+                    SwipeToRemove(
+                        onRemove = { vm.edit(page, PlanEdit.Remove(i), vm.defaultScope(page), UndoEvent.Kind.Removed, ex.name) },
+                        onSkip = { vm.edit(page, PlanEdit.Remove(i), EditScope.ThisWorkout, UndoEvent.Kind.Skipped, ex.name) },
+                    ) {
                         ExerciseItem(
                             exercise = ex,
                             expanded = isExpanded,
@@ -633,7 +639,7 @@ internal fun CheckMark(done: Boolean, modifier: Modifier = Modifier) {
     val ring = LiftbookColors.TextTertiary
     val fill = LiftbookColors.Mark
     val tick = LiftbookColors.OnPrimary
-    Canvas(modifier.size(24.dp)) {
+    Canvas(modifier.size(20.dp)) {
         val r = size.minDimension / 2
         if (done) {
             drawCircle(fill, r)

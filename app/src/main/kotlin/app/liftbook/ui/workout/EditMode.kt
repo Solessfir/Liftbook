@@ -224,9 +224,12 @@ private fun EditRow(
     }
 }
 
-/** Swipe right to left past the threshold to remove; the red wash says what will happen. */
+/**
+ * Swipe right to left past the threshold to remove; the red wash says what will happen. With
+ * [onSkip], a left to right swipe drops the row from this workout only.
+ */
 @Composable
-internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {
+internal fun SwipeToRemove(onRemove: () -> Unit, onSkip: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val dismiss = rememberSwipeToDismissBoxState()
     // The box calls onDismiss again whenever it recomposes while still dismissed, which happens
     // before the removal reaches the list; a second call would remove the next row. Its state is
@@ -240,16 +243,25 @@ internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit
     }
     SwipeToDismissBox(
         state = dismiss,
-        enableDismissFromStartToEnd = false,
+        enableDismissFromStartToEnd = onSkip != null,
         onDismiss = {
-            if (it == SwipeToDismissBoxValue.EndToStart && !removed) {
+            if (!removed) {
                 removed = true
-                onRemove()
+                if (it == SwipeToDismissBoxValue.StartToEnd) onSkip?.invoke() else onRemove()
             }
         },
         backgroundContent = {
             // Only while swiping: rounded rows would show it at their corners.
-            if (dismiss.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(
+            if (dismiss.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(ExpandedCardShape)
+                    .background(LiftbookColors.Surface1)
+                    .padding(start = Dimens.Inset),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(stringResource(R.string.skip_exercise), style = MaterialTheme.typography.labelLarge, color = LiftbookColors.Text)
+            } else if (dismiss.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(
                 Modifier
                     .fillMaxSize()
                     .clip(ExpandedCardShape)

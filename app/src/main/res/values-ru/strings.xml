@@ -40,6 +40,8 @@
     <string name="edit_program">Изменить программу</string>
     <string name="done">Готово</string>
     <string name="exercise_removed">%1$s удалено</string>
+    <string name="exercise_skipped">%1$s пропущено в этот раз</string>
+    <string name="skip_exercise">Пропустить в этот раз</string>
     <string name="swapped">Заменено на %1$s</string>
     <string name="carry_to_workout">Перетащить в тренировку</string>
     <string name="exercise_added">%1$s добавлено</string>

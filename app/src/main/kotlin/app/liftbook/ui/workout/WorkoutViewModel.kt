@@ -113,7 +113,7 @@ data class DayUi(val id: Long, val name: String)
 
 /** A change that can be taken back from the snackbar. */
 class UndoEvent(val kind: Kind, val exerciseName: String, internal val undo: suspend () -> Unit) {
-    enum class Kind { Logged, SetRemoved, Removed, Swapped, Added, FocusDismissed }
+    enum class Kind { Logged, SetRemoved, Removed, Skipped, Swapped, Added, FocusDismissed }
 }
 
 /** Values typed or swiped on a set that isn't logged yet. */
