@@ -99,6 +99,7 @@ import app.liftbook.ui.components.MuscleDot
 import app.liftbook.ui.components.backdropSource
 import app.liftbook.ui.components.rememberPrefetchingListState
 import app.liftbook.ui.components.screenContentPadding
+import app.liftbook.ui.dateText
 import app.liftbook.ui.nav.NavBarHeight
 import app.liftbook.ui.nav.NavBarMargin
 import app.liftbook.ui.programs.NewProgramSheet
@@ -108,7 +109,6 @@ import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
 import app.liftbook.ui.transfer.MenuAction
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -124,7 +124,6 @@ private val MenuItems = listOf(
     MenuAction.Settings to R.string.settings,
 )
 
-private val headerDate = DateTimeFormatter.ofPattern("EEE, MMM d")
 private val CardShape = RoundedCornerShape(Dimens.CardRadius)
 
 /**
@@ -274,7 +273,7 @@ fun WorkoutScreen(todayRequests: Int = 0, onEditingChange: (Boolean) -> Unit = {
                 return@GlassHeader
             }
             Text(
-                text = headerDate.format(current.date),
+                text = dateText(current.date, R.string.date_header),
                 style = MaterialTheme.typography.bodyMedium,
                 // Brighter when looking at another day than today.
                 color = if (current.date == state.today) LiftbookColors.TextSecondary else LiftbookColors.Text,

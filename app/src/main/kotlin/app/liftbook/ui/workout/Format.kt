@@ -3,9 +3,13 @@ package app.liftbook.ui.workout
 import app.liftbook.data.model.Equipment
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
-/** 100000 g -> "100", 62500 g -> "62.5". */
-fun formatKg(grams: Int): String = BigDecimal(grams).movePointLeft(3).stripTrailingZeros().toPlainString()
+/** 100000 g -> "100", 62500 g -> "62.5", or "62,5" where the language uses a comma. Display only. */
+fun formatKg(grams: Int, locale: Locale = Locale.getDefault()): String =
+    BigDecimal(grams).movePointLeft(3).stripTrailingZeros().toPlainString()
+        .replace('.', DecimalFormatSymbols.getInstance(locale).decimalSeparator)
 
 /** Typed kilograms (either decimal separator) to grams, or null if it isn't a non-negative number. */
 fun parseKg(text: String): Int? {

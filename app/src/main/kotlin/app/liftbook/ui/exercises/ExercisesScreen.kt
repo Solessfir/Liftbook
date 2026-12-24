@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -205,8 +206,15 @@ private fun GroupChips(selected: MuscleGroup?, onSelect: (MuscleGroup) -> Unit) 
         Modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            // Out to the screen edges, so a cut-off chip reads as more to scroll to.
+            .layout { measurable, constraints ->
+                val gutter = Dimens.Gutter.roundToPx()
+                val row = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + 2 * gutter, maxWidth = constraints.maxWidth + 2 * gutter))
+                layout(constraints.maxWidth, row.height) { row.place(-gutter, 0) }
+            }
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = Dimens.Gutter),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for (g in MuscleGroup.entries) {
             val active = g == selected
@@ -216,7 +224,7 @@ private fun GroupChips(selected: MuscleGroup?, onSelect: (MuscleGroup) -> Unit) 
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (active) LiftbookColors.Tonal else LiftbookColors.Surface1)
                     .clickable(role = Role.RadioButton) { onSelect(g) }
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MuscleDot(g)

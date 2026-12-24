@@ -127,7 +127,9 @@
     <string name="range_12w">12w</string>
     <string name="range_1y">1y</string>
     <string name="range_all">All</string>
-    <string name="date_short" translatable="false">MMM d</string>
+    <string name="date_short">MMM d</string>
+    <string name="date_header">EEE, MMM d</string>
+    <string name="date_full">EEE, MMM d, yyyy</string>
     <string name="week_of">Week of %1$s</string>
     <string name="this_week">This week</string>
     <string name="per_week">%1$s / week</string>

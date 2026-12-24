@@ -77,6 +77,7 @@ import app.liftbook.ui.components.rememberPrefetchingListState
 import app.liftbook.ui.components.screenContentPadding
 import app.liftbook.ui.components.typingField
 import app.liftbook.ui.groupName
+import app.liftbook.ui.shortDate
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
 import app.liftbook.ui.workout.BottomSheetOverlay
@@ -86,7 +87,6 @@ import app.liftbook.ui.workout.SheetTitle
 import app.liftbook.ui.workout.formatKg
 import app.liftbook.ui.workout.parseKg
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
@@ -205,12 +205,6 @@ private fun StatCard(
 private fun rememberSelection(key: Any): Pair<Int?, (Int) -> Unit> {
     var selected by remember(key) { mutableStateOf<Int?>(null) }
     return selected to { i -> selected = if (selected == i) null else i }
-}
-
-@Composable
-private fun shortDate(date: LocalDate): String {
-    val pattern = stringResource(R.string.date_short)
-    return remember(pattern, date) { date.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault())) }
 }
 
 @Composable
@@ -347,7 +341,10 @@ private fun OverallCard(o: app.liftbook.data.OverallStrength) {
     val shown = o.percentPerWeek[selected ?: o.percentPerWeek.lastIndex]
     StatCard(
         stringResource(R.string.overall_strength),
-        (if (shown >= 0f) "+" else "−") + String.format(java.util.Locale.ROOT, "%.1f%%", abs(shown)),
+        when (val percent = oneDecimal(abs(shown))) {
+            oneDecimal(0f) -> stringResource(R.string.no_change)
+            else -> (if (shown > 0f) "+" else "−") + percent + "%"
+        },
         stringResource(R.string.overall_strength_caption, shortDate(o.since)),
     ) {
         LineChart(
@@ -555,7 +552,7 @@ private fun BodyWeightCard(points: List<WeightPoint>, onAdd: () -> Unit) {
 
 @Composable
 private fun BodyWeightSheet(initialGrams: Int?, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
-    val text = rememberTextFieldState(initialGrams?.let(::formatKg).orEmpty())
+    val text = rememberTextFieldState(initialGrams?.let { formatKg(it) }.orEmpty())
     val focus = remember { FocusRequester() }
     val grams = parseKg(text.text.toString())?.takeIf { it in 20_000..400_000 }
     LaunchedEffect(Unit) { focus.requestFocus() }

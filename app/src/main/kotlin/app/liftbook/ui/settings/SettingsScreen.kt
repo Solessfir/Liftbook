@@ -115,11 +115,16 @@ fun SettingsScreen(onPickBackupFolder: () -> Unit, onBack: () -> Unit) {
                     Text(stringResource(R.string.plates), style = MaterialTheme.typography.bodyLarge)
                     Text(stringResource(R.string.plates_caption), style = MaterialTheme.typography.bodyMedium, color = LiftbookColors.TextSecondary)
                     Spacer(Modifier.height(12.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        maxItemsInEachRow = 4,
+                    ) {
                         for (p in AllPlatesGrams) {
                             val on = p in plates
                             Box(
                                 Modifier
+                                    .weight(1f)
                                     .heightIn(min = 40.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .then(if (on) Modifier.background(LiftbookColors.Tonal) else Modifier.border(1.dp, LiftbookColors.OutlineVariant, RoundedCornerShape(12.dp)))
@@ -128,7 +133,7 @@ fun SettingsScreen(onPickBackupFolder: () -> Unit, onBack: () -> Unit) {
                                         // The hint needs at least one plate to work with.
                                         if (next.isNotEmpty()) scope.launch { settings.setPlates(next) }
                                     }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(formatKg(p), style = MaterialTheme.typography.labelLarge, color = if (on) LiftbookColors.Text else LiftbookColors.TextSecondary)

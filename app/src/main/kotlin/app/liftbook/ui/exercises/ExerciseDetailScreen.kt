@@ -74,6 +74,7 @@ import app.liftbook.ui.components.backdropSource
 import app.liftbook.ui.components.screenContentPadding
 import app.liftbook.ui.components.typingField
 import app.liftbook.ui.displayText
+import app.liftbook.ui.shortDate
 import app.liftbook.ui.stats.LineChart
 import app.liftbook.ui.stats.chartSelection
 import app.liftbook.ui.theme.Dimens
@@ -82,9 +83,6 @@ import app.liftbook.ui.workout.Segmented
 import app.liftbook.ui.workout.SetValues
 import app.liftbook.ui.workout.formatKg
 import app.liftbook.ui.workout.setsSummary
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -287,12 +285,6 @@ private fun Card(content: @Composable () -> Unit) {
             .background(LiftbookColors.Surface1)
             .padding(Dimens.Inset),
     ) { content() }
-}
-
-@Composable
-private fun shortDate(date: LocalDate): String {
-    val pattern = stringResource(R.string.date_short)
-    return remember(pattern, date) { date.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault())) }
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package app.liftbook.ui.workout
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -7,10 +8,11 @@ import org.junit.Test
 class FormatTest {
     @Test
     fun formatsKilograms() {
-        assertEquals("100", formatKg(100_000))
-        assertEquals("62.5", formatKg(62_500))
-        assertEquals("1.25", formatKg(1_250))
-        assertEquals("0", formatKg(0))
+        assertEquals("100", formatKg(100_000, Locale.US))
+        assertEquals("62.5", formatKg(62_500, Locale.US))
+        assertEquals("1.25", formatKg(1_250, Locale.US))
+        assertEquals("0", formatKg(0, Locale.US))
+        assertEquals("62,5", formatKg(62_500, Locale.forLanguageTag("ru")))
     }
 
     @Test

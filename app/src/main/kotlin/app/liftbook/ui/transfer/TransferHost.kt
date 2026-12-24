@@ -53,11 +53,12 @@ import app.liftbook.LiftbookApp
 import app.liftbook.R
 import app.liftbook.data.ImportPreview
 import app.liftbook.data.markdown.ProgramChange
+import app.liftbook.data.model.MuscleGroup
+import app.liftbook.ui.dateText
 import app.liftbook.ui.nav.NavBarHeight
 import app.liftbook.ui.nav.NavBarMargin
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
-import app.liftbook.data.model.MuscleGroup
 import app.liftbook.ui.workout.BottomSheetOverlay
 import app.liftbook.ui.workout.Segmented
 import app.liftbook.ui.workout.SheetButton
@@ -66,9 +67,7 @@ import app.liftbook.ui.workout.SheetTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.format.DateTimeFormatter
 
-private val PreviewDate = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy")
 
 /** Export, import, the AI round-trip and the backup folder, layered over the whole app. */
 class TransferHostState(val vm: TransferViewModel, val openBackup: () -> Unit) {
@@ -311,9 +310,9 @@ private fun PreviewScreen(preview: ImportPreview, onCancel: () -> Unit, onApply:
             }
             if (preview.workoutsAdded.isNotEmpty() || preview.workoutsSkipped.isNotEmpty()) {
                 Section(stringResource(R.string.preview_workouts))
-                preview.workoutsAdded.forEach { Line(stringResource(R.string.preview_workout_added, it.format(PreviewDate))) }
+                preview.workoutsAdded.forEach { Line(stringResource(R.string.preview_workout_added, dateText(it, R.string.date_full))) }
                 preview.workoutsSkipped.forEach {
-                    Line(stringResource(R.string.preview_workout_skipped, it.format(PreviewDate)), color = LiftbookColors.TextTertiary)
+                    Line(stringResource(R.string.preview_workout_skipped, dateText(it, R.string.date_full)), color = LiftbookColors.TextTertiary)
                 }
             }
             if (preview.focus.isNotEmpty()) {

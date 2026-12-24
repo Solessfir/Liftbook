@@ -254,4 +254,7 @@
     <string name="focus_balance">%1$s против %2$s подходов в неделю</string>
     <string name="focus_none">Всё ровно: каждая мышца получает 10+ подходов в неделю.</string>
     <string name="feel_prompt_past">Как было самочувствие?</string>
+    <string name="date_short">d MMM</string>
+    <string name="date_header">EEE, d MMM</string>
+    <string name="date_full">EEE, d MMM yyyy</string>
 </resources>
