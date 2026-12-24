@@ -97,6 +97,7 @@ internal val seedExercises: List<ExerciseEntity> = listOf(
     ex("Dumbbell Curl", Dumbbell, listOf(Biceps)),
     ex("Hammer Curl", Dumbbell, listOf(Biceps, Forearms)),
     ex("Preacher Curl", EzBar, listOf(Biceps), aliases = listOf("Scott Curl")),
+    ex("Machine Preacher Curl", Machine, listOf(Biceps), aliases = listOf("Machine Biceps Curl", "Biceps Curl Machine", "Бицепс-машина")),
     ex("Reverse Wrist Curl", Dumbbell, listOf(Forearms), aliases = listOf("Wrist Extension")),
     ex("Cable Triceps Pushdown", Cable, listOf(Triceps), aliases = listOf("Triceps Pushdown", "Разгибание на блоке")),
     ex("Overhead Triceps Extension", Cable, listOf(Triceps)),

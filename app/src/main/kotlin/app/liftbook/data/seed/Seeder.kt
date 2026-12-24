@@ -208,7 +208,7 @@ class Seeder(
 }
 
 /** Bumped when [Seeder.topUp] has something new for existing installs. */
-private const val SeedVersion = 7
+private const val SeedVersion = 8
 
 /** Mon/Wed/Fri-like spacing over four weeks before the first logged session. */
 private val BenchHistoryDays = listOf(30L, 28L, 26L, 23L, 21L, 19L, 16L, 14L, 12L, 9L, 7L, 5L, 2L)
