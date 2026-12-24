@@ -117,25 +117,23 @@ internal data class SeedProgramItem(
     val repMin: Int,
     val repMax: Int = repMin,
     val note: String? = null,
-    /** First logged workout: weight per set, every set at [repMin]. Only Workout A has one. */
-    val loggedKg: Double? = null,
 )
 
 internal data class SeedDay(val name: String, val items: List<SeedProgramItem>)
 
-/** Full Body A, B and C, rotated in order. A carries the values from the first logged gym session. */
+/** Full Body A, B and C, rotated in order. */
 internal val seedDays: List<SeedDay> = listOf(
     SeedDay(
         "Workout A",
         listOf(
-            SeedProgramItem("Barbell Squat", 3, 8, loggedKg = 100.0),
-            SeedProgramItem("Bench Press", 3, 10, loggedKg = 80.0),
-            SeedProgramItem("Chest-Supported Row", 3, 8, loggedKg = 110.0),
-            SeedProgramItem("Machine Leg Curl", 3, 12, loggedKg = 80.0),
-            SeedProgramItem("Dumbbell Lateral Raise", 3, 12, loggedKg = 5.0),
-            SeedProgramItem("EZ-Bar Curl", 3, 12, loggedKg = 20.0),
-            SeedProgramItem("Cable Triceps Pushdown", 3, 12, loggedKg = 32.0),
-            SeedProgramItem("Seated Calf Raise", 3, 12, note = "Machine starting resistance: 43 kg", loggedKg = 80.0),
+            SeedProgramItem("Barbell Squat", 3, 8),
+            SeedProgramItem("Bench Press", 3, 10),
+            SeedProgramItem("Chest-Supported Row", 3, 8),
+            SeedProgramItem("Machine Leg Curl", 3, 12),
+            SeedProgramItem("Dumbbell Lateral Raise", 3, 12),
+            SeedProgramItem("EZ-Bar Curl", 3, 12),
+            SeedProgramItem("Cable Triceps Pushdown", 3, 12),
+            SeedProgramItem("Seated Calf Raise", 3, 12),
             SeedProgramItem("Machine Crunch", 2, 12, 15),
         ),
     ),
@@ -171,5 +169,28 @@ internal val seedDays: List<SeedDay> = listOf(
     ),
 )
 
-/** Date of the first logged session. Its set times are unknown, so they share one instant. */
-internal val seedLoggedDate: java.time.LocalDate = java.time.LocalDate.of(2026, 12, 9)
+/** Invented starting weights for the benchmark build's history. */
+internal val benchStartKg: Map<String, Int> = mapOf(
+    "Barbell Squat" to 60,
+    "Bench Press" to 50,
+    "Chest-Supported Row" to 45,
+    "Machine Leg Curl" to 35,
+    "Dumbbell Lateral Raise" to 6,
+    "EZ-Bar Curl" to 20,
+    "Cable Triceps Pushdown" to 20,
+    "Seated Calf Raise" to 40,
+    "Machine Crunch" to 30,
+    "Romanian Deadlift" to 60,
+    "Lat Pulldown" to 45,
+    "Incline Dumbbell Press" to 18,
+    "Leg Press" to 100,
+    "Seated Dumbbell Press" to 14,
+    "Cable Lateral Raise" to 5,
+    "Reverse Pec Deck" to 25,
+    "Hammer Curl" to 10,
+    "Bulgarian Split Squat" to 12,
+    "Machine Chest Press" to 40,
+    "Seated Cable Row" to 45,
+    "Neutral-Grip Lat Pulldown" to 45,
+    "Machine Preacher Curl" to 20,
+)

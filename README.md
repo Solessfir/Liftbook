@@ -1,43 +1,49 @@
-# Liftbook
+<h1 align="center"><img src=".github/Liftbook.svg" width="40" alt=""> Liftbook</h1>
 
-A personal, offline Android gym notebook: log a full-body workout in about one tap per exercise, see what you lifted last time, and keep everything on the phone. See `PLAN.md` for the product spec and `AGENTS.md` for engineering rules.
+<p align="center">A fast, offline gym notebook for Android. Log a whole exercise in one tap.</p>
 
-## Markdown and AI
+![Today's workout, the muscles an exercise works, stats and an exercise's history](.github/Liftbook.png)
 
-Export and import in the ⋮ menu work offline through files, the clipboard and the share sheet:
+## Features
 
-- **Export Markdown**: the program, a week or the full history in the `liftbook/1` format (PLAN.md section 3.6).
-- **Export for AI**: one report with the program, recent logs and summaries, plus instructions for the reply. Paste it into any AI chat.
-- **Import**: share the AI's reply to Liftbook, or import from the clipboard or a file. A preview shows every change before it is applied, and Undo reverts it.
-- **Backup folder**: keeps `program.md` and one file per ISO week up to date in a folder you pick.
+**Logging**
+- Every set starts from what you lifted last time; one tap logs the whole exercise, a double tap logs one set
+- Swipe a weight or rep count to change it, or tap to type
+- Swipe an exercise or a set away to skip it this time, with undo
+- Gym time is worked out from your sets, no timer to start
+- Plates per side for barbell lifts, from the plates your gym has
 
-## Settings
+**Program**
+- Starts with a three-day full-body program; edit it, or make your own
+- Drag to reorder, swap an exercise for one that works the same muscle, or drop one in from the library
+- Do the days in any order; past workouts never change when the program does
 
-- **Health Connect** (optional): writes each finished gym session as strength training and reads body weight for Stats. Off until you switch it on.
-- **Backup folder**: the folder for the Markdown backup.
-- **Plates**: the plates your gym has, used for the per-side hint.
+**Stats**
+- Strength, volume, consistency, body weight and personal records
+- Which muscles and lifts could use more work
 
-## Widget and language
+**Your data**
+- No account, no ads, no analytics, no network access
+- Export and import as Markdown, with a preview and undo
+- Export a report for any AI chat, then import its reply as program changes
+- Optional automatic backup to a folder, and optional Health Connect sync
 
-- **Today's workout widget**: today's exercises with what's done (`3 / 8`). Tap it to open the app; it refreshes when you leave the app.
-- **Language**: English or Russian, chosen per app in system Settings > Apps > Liftbook > Language.
+Also: a home screen widget with today's workout, and English and Russian.
+
+## Install
+
+Needs Android 15 or later on an arm64 phone. Download the APK from [Releases](../../releases), or build it yourself.
 
 ## Build
 
-Requirements: JDK 21 and the Android SDK (platform `android-37.2`, build-tools `37.0.0`). Point `local.properties` at the SDK:
-
-```properties
-sdk.dir=/path/to/Android/Sdk
-```
+Requires JDK 21 and the Android SDK (platform `android-37.2`, build-tools `37.0.0`), with `sdk.dir` set in `local.properties`.
 
 ```sh
-./gradlew assembleRelease          # app/build/outputs/apk/release/app-release.apk
-./gradlew testDebugUnitTest        # unit tests
+./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk
+./gradlew testDebugUnitTest    # unit tests
 ```
 
-## Signing
-
-Release builds use a release key when one is configured, otherwise the debug key. Configure it in `local.properties` (never committed):
+Without a release key the build is signed with the debug key. To use your own, add it to `local.properties`, which is never committed:
 
 ```properties
 liftbook.keystore=/path/to/release.jks
@@ -46,33 +52,10 @@ liftbook.keyAlias=liftbook
 liftbook.keyPassword=...
 ```
 
-CI reads the same values from the `LIFTBOOK_KEYSTORE*` / `LIFTBOOK_KEY_*` environment variables. Use the same key everywhere, or Android refuses to update an installed build.
+Pushing a `v*` tag tests, builds and publishes a signed release. The workflow reads the key from the repository secrets `LIFTBOOK_KEYSTORE_BASE64`, `LIFTBOOK_KEYSTORE_PASSWORD`, `LIFTBOOK_KEY_ALIAS` and `LIFTBOOK_KEY_PASSWORD`.
 
-## Performance
+[PLAN.md](PLAN.md) is the product spec, and [AGENTS.md](AGENTS.md) holds the engineering rules and benchmarks.
 
-Benchmarks run on a connected device (the target is a Galaxy S24), unlocked and with the screen on:
+## License
 
-```sh
-./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest   # startup, scroll, row expand, value swipe
-./gradlew :app:generateReleaseBaselineProfile               # refresh the Baseline Profile
-```
-
-Both install a separate `app.liftbook.bench` copy of the app, so real training data is never touched.
-
-Smoothness is judged by missed vsyncs during flings, counted from SurfaceFlinger's present timestamps:
-
-```sh
-scripts/present_jank.sh app.liftbook .MainActivity          # list flings; needs adb, SERIAL=<device> if several are connected
-scripts/present_jank.sh app.liftbook.bench app.liftbook.MainActivity 8 pages   # pager swipes (the bench build has weeks of history)
-```
-
-## Releases
-
-Pushing a `v*` tag runs `.github/workflows/release.yml`: unit tests, a signed release build, and a GitHub release with the APK attached. It needs these repository secrets:
-
-| Secret | Value |
-|---|---|
-| `LIFTBOOK_KEYSTORE_BASE64` | `base64 -w0 release.jks` |
-| `LIFTBOOK_KEYSTORE_PASSWORD` | keystore password |
-| `LIFTBOOK_KEY_ALIAS` | key alias |
-| `LIFTBOOK_KEY_PASSWORD` | key password |
+Licensed under the [MIT License](LICENSE).

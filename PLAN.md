@@ -320,25 +320,25 @@ Practices:
 
 Every milestone ends with a benchmark run against the performance budget.
 
-MVP = milestones 1-3 plus Markdown export. That already replaces the table in the screenshot.
+MVP = milestones 1-3 plus Markdown export.
 
-### Seed program (first gym session)
+### Seed program
 
-One program, "Full Body", with three days done in any order. Every swipe step is 1 kg (loads never change by fractions); a seed version moves older installs to it. Existing installs get days B and C (and their new library exercises) once, through a seed version kept in settings, and only if the program still has a single day.
+One program, "Full Body", with three days done in any order. Every swipe step is 1 kg. A new install starts with the program and no logged workouts; library additions reach older installs through a seed version kept in settings. The benchmark build alone gets ten weeks of invented history.
 
-Workout A, 26 working sets. The values from the first session are seeded as a logged workout dated 2026-12-09, so prefill starts from real numbers. Its set times are unknown, so the session duration is unknown.
+Workout A, 26 working sets.
 
-| # | Exercise | Muscles | Sets × reps | Logged | Swipe step | Note |
-|---|---|---|---|---|---|---|
-| 1 | Barbell Squat | Quads, glutes | 3 × 8 | 100 kg | 1 kg | |
-| 2 | Bench Press | Chest | 3 × 10 | 80 kg | 1 kg | |
-| 3 | Chest-Supported Row | Back | 3 × 8 | 110 kg | 1 kg | |
-| 4 | Machine Leg Curl | Hamstrings | 3 × 12 | 80 kg | 1 kg | |
-| 5 | Dumbbell Lateral Raise | Side delts | 3 × 12 | 5 kg | 1 kg | |
-| 6 | EZ-Bar Curl | Biceps | 3 × 12 | 20 kg | 1 kg | |
-| 7 | Cable Triceps Pushdown | Triceps | 3 × 12 | 32 kg | 1 kg | |
-| 8 | Seated Calf Raise | Calves | 3 × 12 | 80 kg | 1 kg | Machine starting resistance: 43 kg |
-| 9 | Machine Crunch | Abs | 2 × 12-15 | | 1 kg | |
+| # | Exercise | Muscles | Sets × reps | Note |
+|---|---|---|---|---|
+| 1 | Barbell Squat | Quads, glutes | 3 × 8 | |
+| 2 | Bench Press | Chest | 3 × 10 | |
+| 3 | Chest-Supported Row | Back | 3 × 8 | |
+| 4 | Machine Leg Curl | Hamstrings | 3 × 12 | |
+| 5 | Dumbbell Lateral Raise | Side delts | 3 × 12 | |
+| 6 | EZ-Bar Curl | Biceps | 3 × 12 | |
+| 7 | Cable Triceps Pushdown | Triceps | 3 × 12 | |
+| 8 | Seated Calf Raise | Calves | 3 × 12 | |
+| 9 | Machine Crunch | Abs | 2 × 12-15 | |
 
 Workout B (back, shoulders, hamstrings), 25 working sets.
 

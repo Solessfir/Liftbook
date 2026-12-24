@@ -38,7 +38,7 @@ fun barGrams(equipment: Equipment): Int? = when (equipment) {
     else -> null
 }
 
-// No 25 kg plates by default: the first logged session loaded 80 kg bench as 20 + 10 a side.
+// No 25 kg plates by default: many gyms stop at 20, and Settings adds them.
 val DefaultPlatesGrams = listOf(20_000, 15_000, 10_000, 5_000, 2_500, 1_250)
 
 /**
