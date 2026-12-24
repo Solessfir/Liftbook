@@ -6,13 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,7 +17,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -49,6 +45,7 @@ import app.liftbook.data.db.DaySummary
 import app.liftbook.ui.components.GlassHeader
 import app.liftbook.ui.components.HeaderIconButton
 import app.liftbook.ui.components.LiftbookIcons
+import app.liftbook.ui.components.LiftbookSnackbarHost
 import app.liftbook.ui.components.LocalBackdrop
 import app.liftbook.ui.components.backdropSource
 import app.liftbook.ui.components.screenContentPadding
@@ -126,7 +123,7 @@ fun ProgramsScreen(onBack: () -> Unit) {
             HeaderIconButton(LiftbookIcons.Back, stringResource(R.string.back), LiftbookColors.Text, onBack)
             Text(stringResource(R.string.programs), style = MaterialTheme.typography.bodyMedium, color = LiftbookColors.TextSecondary)
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(Dimens.Gutter))
+        LiftbookSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
     when (val r = request) {
