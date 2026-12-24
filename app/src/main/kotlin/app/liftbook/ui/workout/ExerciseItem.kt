@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -551,7 +552,7 @@ private fun ValueField(initial: String, keyboardType: KeyboardType, onImeDone: (
     LaunchedEffect(Unit) { focus.requestFocus() }
     BasicTextField(
         state = state,
-        textStyle = MaterialTheme.typography.labelLarge.copy(color = LiftbookColors.Text),
+        textStyle = MaterialTheme.typography.labelLarge.copy(color = LiftbookColors.Text, textAlign = TextAlign.Center),
         cursorBrush = SolidColor(LiftbookColors.Text),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
         onKeyboardAction = {

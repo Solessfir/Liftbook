@@ -149,7 +149,7 @@ fun LiftbookRoot() {
                 } }
                 entry<StatsKey>(metadata = Tab) { StatsScreen({ backStack.add(ExerciseKey(it)) }, { navHidden.value = it }) }
                 entry<ExercisesKey>(metadata = Tab) { ExercisesScreen { backStack.add(ExerciseKey(it)) } }
-                entry<ProgramsKey> { ProgramsScreen { backStack.removeLastOrNull() } }
+                entry<ProgramsKey> { ProgramsScreen({ navHidden.value = it }) { backStack.removeLastOrNull() } }
                 entry<SettingsKey> { SettingsScreen({ transfer.onMenu(MenuAction.Backup) }) { backStack.removeLastOrNull() } }
                 entry<ExerciseKey> { ExerciseDetailScreen(it.id) { backStack.removeLastOrNull() } }
             },

@@ -21,6 +21,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -68,7 +69,7 @@ private sealed interface NameRequest {
 
 /** Every program with its days: switch, rename, copy and delete; days are added, renamed and swiped away. */
 @Composable
-fun ProgramsScreen(onBack: () -> Unit) {
+fun ProgramsScreen(onOverlayChange: (Boolean) -> Unit, onBack: () -> Unit) {
     val vm = programsViewModel()
     val programs by vm.programs.collectAsStateWithLifecycle()
     val backdrop = LocalBackdrop.current
@@ -86,6 +87,9 @@ fun ProgramsScreen(onBack: () -> Unit) {
         }
     }
     val dayName = stringResource(R.string.day_name)
+    // The nav bar draws above this screen and would cover a sheet's buttons.
+    LaunchedEffect(request != null) { onOverlayChange(request != null) }
+    DisposableEffect(Unit) { onDispose { onOverlayChange(false) } }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(

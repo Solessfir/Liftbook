@@ -12,6 +12,7 @@
     <string name="stats_empty">Stats appear after your first workouts.</string>
     <string name="exercises_in_program">In your program</string>
     <string name="exercises_library">Library</string>
+    <string name="no_exercises_found">No exercises found.</string>
     <string name="no_program">No program yet.</string>
     <string name="logged">%1$s logged</string>
     <string name="undo">Undo</string>

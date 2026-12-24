@@ -96,6 +96,7 @@ import app.liftbook.ui.components.glass
 import app.liftbook.ui.components.screenContentPadding
 import app.liftbook.ui.components.typingField
 import app.liftbook.ui.displayText
+import app.liftbook.ui.exercises.NoExercisesFound
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
 import kotlin.math.abs
@@ -633,8 +634,8 @@ internal fun SheetButton(text: String, primary: Boolean, enabled: Boolean = true
             .fillMaxWidth()
             .height(52.dp)
             .clip(RoundedCornerShape(26.dp))
-            .background(if (primary) LiftbookColors.Primary else LiftbookColors.GlassOverlay)
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+            .background(if (primary) LiftbookColors.Primary else LiftbookColors.GlassOverlay)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -709,6 +710,7 @@ internal fun ExercisePicker(
                     if (others.isNotEmpty()) item(key = "others") { PickerCaption(stringResource(R.string.other_exercises)) }
                 }
                 items(others, key = { it.id }) { PickerItem(it, it.id == selected?.id) { selected = it } }
+                if (matching.isEmpty() && q.isNotEmpty()) item(key = "none") { NoExercisesFound() }
                 if (hidden > 0) {
                     item(key = "hidden") {
                         Text(

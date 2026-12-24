@@ -11,6 +11,7 @@
     <string name="stats_empty">Статистика появится после первых тренировок.</string>
     <string name="exercises_in_program">В программе</string>
     <string name="exercises_library">Библиотека</string>
+    <string name="no_exercises_found">Упражнения не найдены.</string>
     <string name="no_program">Программы пока нет.</string>
     <string name="logged">%1$s: записано</string>
     <string name="undo">Отменить</string>

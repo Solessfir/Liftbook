@@ -90,8 +90,11 @@ fun ExercisesScreen(onExercise: (Long) -> Unit) {
         ) {
             item(key = "search", contentType = 2) { SearchField(query) }
             item(key = "groups", contentType = 3) { GroupChips(group) { group = if (group == it) null else it } }
-            section(R.string.exercises_in_program, state.inProgram.visible(), onExercise, drag)
-            section(R.string.exercises_library, state.library.visible(), onExercise, drag)
+            val inProgram = state.inProgram.visible()
+            val library = state.library.visible()
+            section(R.string.exercises_in_program, inProgram, onExercise, drag)
+            section(R.string.exercises_library, library, onExercise, drag)
+            if (q.isNotEmpty() && inProgram.isEmpty() && library.isEmpty()) item(key = "none") { NoExercisesFound() }
         }
         GlassHeader(backdrop) {
             Text(
@@ -101,6 +104,16 @@ fun ExercisesScreen(onExercise: (Long) -> Unit) {
             )
         }
     }
+}
+
+@Composable
+internal fun NoExercisesFound() {
+    Text(
+        text = stringResource(R.string.no_exercises_found),
+        style = MaterialTheme.typography.bodyMedium,
+        color = LiftbookColors.TextSecondary,
+        modifier = Modifier.padding(horizontal = Dimens.Inset, vertical = 16.dp),
+    )
 }
 
 private fun LazyListScope.section(title: Int, items: List<LibraryItem>, onExercise: (Long) -> Unit, drag: ExerciseDrag) {
