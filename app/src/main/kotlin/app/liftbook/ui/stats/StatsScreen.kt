@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -327,7 +328,8 @@ private fun StrengthCard(lifts: List<LiftTrend>, onExercise: (Long) -> Unit) {
                 Text(
                     stringResource(R.string.kg, formatKg(roundTo500(lift.current))),
                     style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.width(72.dp).padding(start = 8.dp),
+                    // One width for every row keeps the lines aligned; larger text needs more of it.
+                    modifier = Modifier.width(72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).padding(start = 8.dp),
                     textAlign = TextAlign.End,
                 )
             }
