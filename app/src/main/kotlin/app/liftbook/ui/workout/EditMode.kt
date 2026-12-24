@@ -4,6 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,12 +39,9 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -92,7 +92,11 @@ import app.liftbook.ui.components.typingField
 import app.liftbook.ui.displayText
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -236,61 +240,71 @@ internal fun SwipeToRemove(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    // The swipe outlives recompositions, so it must call the latest callbacks.
+    val remove by rememberUpdatedState(onRemove)
     val skip by rememberUpdatedState(onSkip)
-    // A skip never settles at the end: refusing the change springs the row back.
-    @Suppress("DEPRECATION")
-    val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = {
-        if (it == SwipeToDismissBoxValue.StartToEnd) {
-            skip?.invoke()
-            false
-        } else {
-            true
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val threshold = with(LocalDensity.current) { SwipeThreshold.toPx() }
+    val fling = with(LocalDensity.current) { SwipeFlingVelocity.toPx() }
+    var offset by remember { mutableFloatStateOf(0f) }
+    var width by remember { mutableIntStateOf(0) }
+    var settling by remember { mutableStateOf<Job?>(null) }
+    val direction by remember { derivedStateOf { sign(offset) } }
+
+    // Not SwipeToDismissBox: it commits mid-drag once the row reaches the far edge, so a skip held there toggled over and over. Here nothing happens until release.
+    val drag = rememberDraggableState { dx ->
+        val next = (offset + dx).coerceIn(-width.toFloat(), if (skip != null) width.toFloat() else 0f)
+        if (abs(offset) < threshold && abs(next) >= threshold) {
+            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
         }
-    })
-    // The box calls onDismiss again whenever it recomposes while still dismissed, which happens
-    // before the removal reaches the list; a second call would remove the next row. Its state is
-    // also saved per key, so a row brought back by undo returns dismissed and must be reset.
-    var removed by remember { mutableStateOf(dismiss.currentValue != SwipeToDismissBoxValue.Settled) }
-    LaunchedEffect(Unit) {
-        if (removed) {
-            dismiss.snapTo(SwipeToDismissBoxValue.Settled)
-            removed = false
-        }
+        offset = next
     }
-    SwipeToDismissBox(
-        state = dismiss,
-        enableDismissFromStartToEnd = onSkip != null,
-        gesturesEnabled = enabled,
-        onDismiss = {
-            if (it == SwipeToDismissBoxValue.EndToStart && !removed) {
-                removed = true
-                onRemove()
-            }
-        },
-        backgroundContent = {
-            // Only while swiping: rounded rows would show it at their corners.
-            if (dismiss.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Box(
-                Modifier
-                    .fillMaxSize()
-                    .clip(ExpandedCardShape)
-                    .background(LiftbookColors.Surface1)
-                    .padding(start = Dimens.Inset),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(stringResource(if (skipped) R.string.unskip else R.string.skip_exercise), style = MaterialTheme.typography.labelLarge, color = LiftbookColors.Text)
-            } else if (dismiss.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(
-                Modifier
-                    .fillMaxSize()
-                    .clip(ExpandedCardShape)
-                    .background(RemoveWash)
-                    .padding(end = Dimens.Inset),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Text(stringResource(R.string.remove_set), style = MaterialTheme.typography.labelLarge, color = LiftbookColors.Text)
-            }
-        },
+    Box(
+        Modifier
+            .onSizeChanged { width = it.width }
+            .draggable(
+                state = drag,
+                orientation = Orientation.Horizontal,
+                enabled = enabled,
+                onDragStarted = { settling?.cancel() },
+                onDragStopped = { velocity ->
+                    // A fling commits a short swipe, and one back toward the start cancels a long one.
+                    val commit = when {
+                        velocity * offset < 0f && abs(velocity) >= fling -> false
+                        else -> abs(offset) >= threshold || (offset != 0f && abs(velocity) >= fling)
+                    }
+                    val from = offset
+                    settling = scope.launch {
+                        if (commit && from < 0f) {
+                            animate(from, -width.toFloat()) { v, _ -> offset = v }
+                            remove()
+                            // Still here means the row stayed, or an equal one took over its key.
+                            delay(RemovedRowReturnMs)
+                        } else if (commit) {
+                            skip?.invoke()
+                        }
+                        animate(offset, 0f) { v, _ -> offset = v }
+                    }
+                },
+            ),
     ) {
-        content()
+        // Only while swiping: rounded rows would show it at their corners.
+        if (direction != 0f) {
+            val skipping = direction > 0f
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clip(ExpandedCardShape)
+                    .background(if (skipping) LiftbookColors.Surface1 else RemoveWash)
+                    .padding(horizontal = Dimens.Inset),
+                contentAlignment = if (skipping) Alignment.CenterStart else Alignment.CenterEnd,
+            ) {
+                val label = if (!skipping) R.string.remove_set else if (skipped) R.string.unskip else R.string.skip_exercise
+                Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = LiftbookColors.Text)
+            }
+        }
+        Box(Modifier.offset { IntOffset(offset.roundToInt(), 0) }) { content() }
     }
 }
 
@@ -302,6 +316,8 @@ private fun DragGrip() {
 }
 
 private val RemoveWash = Color(0x40AC5859)
+private val SwipeFlingVelocity = 600.dp
+private const val RemovedRowReturnMs = 500L
 
 /** Tap outside, back or a swipe down closes; the panel is glass over the dimmed list. */
 @Composable

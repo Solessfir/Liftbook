@@ -438,10 +438,9 @@ private val WorkoutPage.dayId: Long?
 
 private fun WorkoutPage.draftKey(exercise: Int, set: Int) = DraftKey(date, position, dayId, exercise, set)
 
-internal fun PageExercise.target(): String {
-    val reps = if (repMin == repMax) "$repMin" else "$repMin–$repMax"
-    return "${setTypes.size} × $reps"
-}
+internal fun PageExercise.target(): String = "${setTypes.size} × ${repRange(repMin, repMax)}"
+
+internal fun repRange(min: Int, max: Int): String = if (min == max) "$min" else "$min–$max"
 
 private fun videoSearch(name: String): String =
     "https://www.youtube.com/results?search_query=" + URLEncoder.encode("$name proper form", Charsets.UTF_8)

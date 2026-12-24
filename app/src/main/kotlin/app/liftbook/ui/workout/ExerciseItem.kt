@@ -79,7 +79,7 @@ internal enum class Field { Weight, Reps }
 internal data class EditRequest(val exercise: Int, val set: Int, val field: Field)
 
 private val ChipShape = RoundedCornerShape(12.dp)
-private val SwipeThreshold = 88.dp
+internal val SwipeThreshold = 88.dp
 private val StepDistance = 24.dp
 // Matches EquipmentIcon's size and end padding, so set marks and captions line up with the header.
 private val LeadWidth = 24.dp
@@ -238,7 +238,7 @@ private fun Target(exercise: ExerciseUi, onLogAll: () -> Unit) {
         when {
             exercise.skipped -> TargetText(stringResource(R.string.skipped))
             done -> CheckMark(done = true)
-            exercise.doneCount > 0 -> TargetText("${exercise.doneCount} / ${exercise.activeCount}")
+            exercise.doneCount > 0 -> TargetText("${exercise.doneCount} / ${exercise.activeCount} × ${repRange(exercise.repMin, exercise.repMax)}")
             else -> TargetText(exercise.target)
         }
     }
