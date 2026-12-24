@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -217,22 +218,24 @@ private fun ProgramCard(
             }
         }
         for (day in program.days) {
-            SwipeToRemove({ onDeleteDay(day) }) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(if (program.active) LiftbookColors.Surface1 else LiftbookColors.Background)
-                        .heightIn(min = 52.dp)
-                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.rename_day)) { onRenameDay(day) }
-                        .padding(horizontal = Dimens.Inset),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(day.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Text(
-                        pluralStringResource(R.plurals.exercise_count, day.exercises, day.exercises),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LiftbookColors.TextSecondary,
-                    )
+            key(day.id) {
+                SwipeToRemove({ onDeleteDay(day) }) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(if (program.active) LiftbookColors.Surface1 else LiftbookColors.Background)
+                            .heightIn(min = 52.dp)
+                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.rename_day)) { onRenameDay(day) }
+                            .padding(horizontal = Dimens.Inset),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(day.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Text(
+                            pluralStringResource(R.plurals.exercise_count, day.exercises, day.exercises),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LiftbookColors.TextSecondary,
+                        )
+                    }
                 }
             }
         }

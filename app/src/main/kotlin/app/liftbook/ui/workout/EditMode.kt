@@ -4,9 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -250,44 +256,73 @@ internal fun SwipeToRemove(
     var offset by remember { mutableFloatStateOf(0f) }
     var width by remember { mutableIntStateOf(0) }
     var settling by remember { mutableStateOf<Job?>(null) }
+    var committed by remember { mutableStateOf(false) }
     val direction by remember { derivedStateOf { sign(offset) } }
 
     // Not SwipeToDismissBox: it commits mid-drag once the row reaches the far edge, so a skip held there toggled over and over. Here nothing happens until release.
-    val drag = rememberDraggableState { dx ->
+    fun dragBy(dx: Float) {
         val next = (offset + dx).coerceIn(-width.toFloat(), if (skip != null) width.toFloat() else 0f)
         if (abs(offset) < threshold && abs(next) >= threshold) {
             haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
         }
         offset = next
     }
+    fun settle(released: Boolean, velocity: Float) {
+        val from = offset
+        // A fling commits a short swipe, and one back toward the start cancels a long one.
+        val commit = when {
+            !released -> false
+            velocity * from < 0f && abs(velocity) >= fling -> false
+            else -> abs(from) >= threshold || (from != 0f && abs(velocity) >= fling)
+        }
+        committed = commit
+        settling = scope.launch {
+            if (commit && from < 0f) {
+                animate(from, -width.toFloat()) { v, _ -> offset = v }
+                remove()
+                // Still here means the row stayed, or an equal one took over its key.
+                delay(RemovedRowReturnMs)
+            } else if (commit) {
+                skip?.invoke()
+            }
+            animate(offset, 0f) { v, _ -> offset = v }
+            committed = false
+        }
+    }
     Box(
         Modifier
             .onSizeChanged { width = it.width }
-            .draggable(
-                state = drag,
-                orientation = Orientation.Horizontal,
-                enabled = enabled,
-                onDragStarted = { settling?.cancel() },
-                onDragStopped = { velocity ->
-                    // A fling commits a short swipe, and one back toward the start cancels a long one.
-                    val commit = when {
-                        velocity * offset < 0f && abs(velocity) >= fling -> false
-                        else -> abs(offset) >= threshold || (offset != 0f && abs(velocity) >= fling)
+            // Not draggable: it reports a cancelled touch as a release, which would commit the swipe.
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val tracker = VelocityTracker()
+                    tracker.addPointerInputChange(down)
+                    var overSlop = 0f
+                    val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                        change.consume()
+                        overSlop = over
                     }
-                    val from = offset
-                    settling = scope.launch {
-                        if (commit && from < 0f) {
-                            animate(from, -width.toFloat()) { v, _ -> offset = v }
-                            remove()
-                            // Still here means the row stayed, or an equal one took over its key.
-                            delay(RemovedRowReturnMs)
-                        } else if (commit) {
-                            skip?.invoke()
+                    // A committed row is on its way out or back; catching it must not commit again.
+                    if (start == null || committed) return@awaitEachGesture
+                    settling?.cancel()
+                    tracker.addPointerInputChange(start)
+                    dragBy(overSlop)
+                    var released = false
+                    try {
+                        released = horizontalDrag(start.id) { change ->
+                            tracker.addPointerInputChange(change)
+                            dragBy(change.positionChange().x)
+                            change.consume()
                         }
-                        animate(offset, 0f) { v, _ -> offset = v }
+                        // The lift's timestamp tells a held finger from a fling.
+                        currentEvent.changes.firstOrNull { it.changedToUpIgnoreConsumed() }?.let(tracker::addPointerInputChange)
+                    } finally {
+                        settle(released, tracker.calculateVelocity().x)
                     }
-                },
-            ),
+                }
+            },
     ) {
         // Only while swiping: rounded rows would show it at their corners.
         if (direction != 0f) {
