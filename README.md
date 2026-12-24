@@ -52,7 +52,7 @@ liftbook.keyAlias=liftbook
 liftbook.keyPassword=...
 ```
 
-Pushing a `v*` tag tests, builds and publishes a signed release. The workflow reads the key from the repository secrets `LIFTBOOK_KEYSTORE_BASE64`, `LIFTBOOK_KEYSTORE_PASSWORD`, `LIFTBOOK_KEY_ALIAS` and `LIFTBOOK_KEY_PASSWORD`.
+Pushing a `v*` tag tests, builds and publishes a signed release. Its notes come from that version's section in [CHANGELOG.md](CHANGELOG.md). The workflow reads the key from the repository secrets `LIFTBOOK_KEYSTORE_BASE64`, `LIFTBOOK_KEYSTORE_PASSWORD`, `LIFTBOOK_KEY_ALIAS` and `LIFTBOOK_KEY_PASSWORD`.
 
 [AGENTS.md](AGENTS.md) holds the engineering rules and benchmarks.
 

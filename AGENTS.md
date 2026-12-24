@@ -71,3 +71,4 @@ Measured on release builds (R8 full mode, Baseline Profile installed) on the Sam
 - When `PLAN.md` is present, keep it and `README.md` in sync when behavior changes; never commit `PLAN.md`.
 - Comments explain why, not what.
 - Commit titles are short and natural, no prefixes, no body.
+- Every release needs a `## <version>` section in `CHANGELOG.md`, written for users: what is new, changed or fixed, in plain words, not a list of commits. The release workflow publishes it as the notes and fails without it. Raise `versionCode` and `versionName` before tagging.
