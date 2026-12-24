@@ -1,6 +1,5 @@
 package app.liftbook.ui.exercises
 
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,7 +51,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -82,6 +80,7 @@ import app.liftbook.ui.theme.LiftbookColors
 import app.liftbook.ui.workout.Segmented
 import app.liftbook.ui.workout.SetValues
 import app.liftbook.ui.workout.formatKg
+import app.liftbook.ui.workout.openHowTo
 import app.liftbook.ui.workout.setsSummary
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -200,12 +199,7 @@ private fun TitleBlock(e: ExerciseEntity, tags: List<TagState>, onToggle: (TagSt
                     color = LiftbookColors.Text,
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable(role = Role.Button) {
-                            CustomTabsIntent.Builder()
-                                .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
-                                .build()
-                                .launchUrl(context, url.toUri())
-                        }
+                        .clickable(role = Role.Button) { openHowTo(context, url) }
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                 )
             }

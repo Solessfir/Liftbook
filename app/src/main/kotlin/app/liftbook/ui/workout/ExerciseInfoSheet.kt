@@ -46,13 +46,13 @@ import app.liftbook.ui.displayText
 import app.liftbook.ui.theme.Dimens
 import app.liftbook.ui.theme.LiftbookColors
 
-/** Official YouTube first, then ReVanced builds, as YouTube links open best in an app. */
-private val YouTubeApps = listOf("com.google.android.youtube", "anddea.youtube", "app.rvx.android.youtube", "app.revanced.android.youtube")
+/** Tried in order after [NewPipe]: whoever installed a ReVanced build prefers it to the official app. */
+private val YouTubeApps = listOf("anddea.youtube", "app.rvx.android.youtube", "app.revanced.android.youtube", "com.google.android.youtube")
 
 /** Has no account, so how-to searches don't feed YouTube's recommendations. */
 private const val NewPipe = "org.schabi.newpipe"
 
-private fun openHowTo(context: Context, url: String) {
+internal fun openHowTo(context: Context, url: String) {
     val uri = url.toUri()
     fun tryStart(intent: Intent): Boolean = try {
         context.startActivity(intent)
