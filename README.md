@@ -54,7 +54,7 @@ liftbook.keyPassword=...
 
 Pushing a `v*` tag tests, builds and publishes a signed release. The workflow reads the key from the repository secrets `LIFTBOOK_KEYSTORE_BASE64`, `LIFTBOOK_KEYSTORE_PASSWORD`, `LIFTBOOK_KEY_ALIAS` and `LIFTBOOK_KEY_PASSWORD`.
 
-[PLAN.md](PLAN.md) is the product spec, and [AGENTS.md](AGENTS.md) holds the engineering rules and benchmarks.
+[AGENTS.md](AGENTS.md) holds the engineering rules and benchmarks.
 
 ## License
 

@@ -1,6 +1,6 @@
 # Liftbook - agent rules
 
-Personal Android gym tracker. `PLAN.md` is the product spec; this file holds the durable engineering rules.
+Personal Android gym tracker. `PLAN.md` is the product spec, kept locally and not in the repo; this file holds the durable engineering rules.
 
 ## Product
 
@@ -68,6 +68,6 @@ Measured on release builds (R8 full mode, Baseline Profile installed) on the Sam
 
 ## Conventions
 
-- Follow `PLAN.md` milestones one at a time; keep `PLAN.md` and `README.md` in sync when behavior changes.
+- When `PLAN.md` is present, keep it and `README.md` in sync when behavior changes; never commit `PLAN.md`.
 - Comments explain why, not what.
 - Commit titles are short and natural, no prefixes, no body.
