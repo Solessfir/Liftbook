@@ -365,7 +365,7 @@ Workout C (balanced, arms and isolation), 25 working sets.
 | 4 | Neutral-Grip Lat Pulldown | Lats | 2 × 10-12 | |
 | 5 | Machine Leg Curl | Hamstrings | 3 × 10-15 | |
 | 6 | Cable Lateral Raise | Side delts | 3 × 12-20 | |
-| 7 | Preacher Curl | Biceps | 2 × 10-12 | |
+| 7 | Machine Preacher Curl | Biceps | 2 × 10-12 | |
 | 8 | Cable Triceps Pushdown | Triceps | 2 × 10-15 | |
 | 9 | Reverse Pec Deck | Rear delts | 2 × 12-20 | |
 | 10 | Seated Calf Raise | Calves | 2 × 15-20 | |

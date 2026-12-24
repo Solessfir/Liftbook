@@ -83,6 +83,7 @@ class Seeder(
         if (from < 5) firstWeekReview(program, idByName)
         if (from < 6) db.exerciseDao().setBar(idByName.getValue("EZ-Bar Curl"), 0)
         if (from < 7) fixDec17(idByName)
+        if (from < 9) db.programDao().swapInDay(program, "Workout C", idByName.getValue("Preacher Curl"), idByName.getValue("Machine Preacher Curl"))
     }
 
     private suspend fun firstWeekReview(program: Long, idByName: Map<String, Long>) {
@@ -208,7 +209,7 @@ class Seeder(
 }
 
 /** Bumped when [Seeder.topUp] has something new for existing installs. */
-private const val SeedVersion = 8
+private const val SeedVersion = 9
 
 /** Mon/Wed/Fri-like spacing over four weeks before the first logged session. */
 private val BenchHistoryDays = listOf(30L, 28L, 26L, 23L, 21L, 19L, 16L, 14L, 12L, 9L, 7L, 5L, 2L)

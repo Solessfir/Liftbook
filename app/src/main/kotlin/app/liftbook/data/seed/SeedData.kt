@@ -163,7 +163,7 @@ internal val seedDays: List<SeedDay> = listOf(
             SeedProgramItem("Neutral-Grip Lat Pulldown", 2, 10, 12),
             SeedProgramItem("Machine Leg Curl", 3, 10, 15),
             SeedProgramItem("Cable Lateral Raise", 3, 12, 20),
-            SeedProgramItem("Preacher Curl", 2, 10, 12),
+            SeedProgramItem("Machine Preacher Curl", 2, 10, 12),
             SeedProgramItem("Cable Triceps Pushdown", 2, 10, 15),
             SeedProgramItem("Reverse Pec Deck", 2, 12, 20),
             SeedProgramItem("Seated Calf Raise", 2, 15, 20),
